@@ -1101,5 +1101,11 @@
   "zootycoon.toast.salary.strike_3x": "%s staff member(s) went on strike after 3x missed pay!",
   "zootycoon.toast.salary.resigned": "Staff resigned (5x unpaid): %s. Their unpaid debt remains in Manage Staff.",
   "zootycoon.toast.salary.paid_manual": "Paid salary for %s (%s Em).",
-  "zootycoon.toast.salary.debt_cleared": "Settled resigned debt for %s (%s Em)."
+  "zootycoon.toast.salary.debt_cleared": "Settled resigned debt for %s (%s Em).",
+  "item.zootycoon.zookeeper_gender_tool": "Zookeeper Appearance Switcher",
+  "item.zootycoon.zookeeper_gender_tool.desc": "Right-click a Zookeeper to switch between male and female appearance without changing their name.",
+  "zootycoon.zookeeper.gender.male": "Male",
+  "zootycoon.zookeeper.gender.female": "Female",
+  "zootycoon.zookeeper.gender_switched": "%s appearance switched to %s.",
+  "zootycoon.zookeeper.renamed": "Zookeeper renamed to %s."
 }

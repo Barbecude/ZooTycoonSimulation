@@ -56,6 +56,7 @@ public class ZooTycoonClient implements ClientModInitializer {
             "key.categories.zootycoon"
     ));
     private static boolean lastRShiftDown = false;
+    private static boolean lastCtrlHDown = false;
 
     public static boolean inStudio = false;
     public static String studioCategory = "enclosures";
@@ -745,9 +746,19 @@ public class ZooTycoonClient implements ClientModInitializer {
                 }
             }
 
-            // Toggle vehicle headlights when pressing 'H' (configurable keybind)
+            long windowHandle = (client.getWindow() != null) ? client.getWindow().getWindow() : 0L;
+            boolean ctrlDown = windowHandle != 0L && (InputConstants.isKeyDown(windowHandle, InputConstants.KEY_LCONTROL)
+                    || InputConstants.isKeyDown(windowHandle, InputConstants.KEY_RCONTROL));
+            boolean hDown = windowHandle != 0L && InputConstants.isKeyDown(windowHandle, InputConstants.KEY_H);
+            boolean ctrlHDown = ctrlDown && hDown;
+            if (ctrlHDown && !lastCtrlHDown && client.screen == null && client.player != null) {
+                ClientPlayNetworking.send(new ZooNetworkPayloads.SpawnHunterPayload());
+            }
+            lastCtrlHDown = ctrlHDown;
+
+            // Toggle vehicle headlights when pressing 'H' without Ctrl (configurable keybind)
             while (VEHICLE_HEADLIGHTS_KEY.consumeClick()) {
-                if (client.player != null && client.level != null && client.screen == null) {
+                if (!ctrlDown && client.player != null && client.level != null && client.screen == null) {
                     net.zootycoon.entity.ZooVehicleEntity targetVehicle = findTargetVehicle(client);
                     if (targetVehicle != null) {
                         ClientPlayNetworking.send(new ZooNetworkPayloads.VehicleToggleHeadlightsPayload(targetVehicle.getId()));

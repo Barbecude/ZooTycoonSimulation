@@ -1103,5 +1103,11 @@
   "zootycoon.toast.salary.strike_3x": "%s staff mogok kerja karena gaji tertunda 3x!",
   "zootycoon.toast.salary.resigned": "Staff resign (5x belum dibayar): %s. Hutang tetap harus dilunasi.",
   "zootycoon.toast.salary.paid_manual": "Gaji %s dibayar (%s Em).",
-  "zootycoon.toast.salary.debt_cleared": "Hutang resign %s lunas (%s Em)."
+  "zootycoon.toast.salary.debt_cleared": "Hutang resign %s lunas (%s Em).",
+  "item.zootycoon.zookeeper_gender_tool": "Alat Pengubah Gender Zookeeper",
+  "item.zootycoon.zookeeper_gender_tool.desc": "Klik kanan Zookeeper untuk menukar tampilan laki-laki dan perempuan tanpa mengubah namanya.",
+  "zootycoon.zookeeper.gender.male": "Laki-laki",
+  "zootycoon.zookeeper.gender.female": "Perempuan",
+  "zootycoon.zookeeper.gender_switched": "Tampilan %s diubah menjadi %s.",
+  "zootycoon.zookeeper.renamed": "Nama Zookeeper diubah menjadi %s."
 }

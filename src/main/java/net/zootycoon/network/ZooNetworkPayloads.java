@@ -1672,6 +1672,17 @@ public class ZooNetworkPayloads {
         @Override public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    // 39b. Manual Hunter Spawn Trigger Payload (C2S, Ctrl+H)
+    public record SpawnHunterPayload() implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<SpawnHunterPayload> TYPE =
+                new CustomPacketPayload.Type<>(ZooTycoonMod.id("spawn_hunter"));
+        public static final StreamCodec<FriendlyByteBuf, SpawnHunterPayload> CODEC = CustomPacketPayload.codec(
+                (payload, buf) -> {},
+                buf -> new SpawnHunterPayload()
+        );
+        @Override public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     // 40. Save / Lock Custom Interactive Letter Payload (C2S)
     public record CustomLetterBlockData(String blockType, String text) {}
 
@@ -1849,6 +1860,7 @@ PayloadTypeRegistry.playC2S().register(SetTicketPricePayload.TYPE, SetTicketPric
         PayloadTypeRegistry.playC2S().register(BuyAnimalInfoBannerPayload.TYPE, BuyAnimalInfoBannerPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(InspectorActionPayload.TYPE, InspectorActionPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(SummonTierAnimalsPayload.TYPE, SummonTierAnimalsPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(SpawnHunterPayload.TYPE, SpawnHunterPayload.CODEC);
 
         PayloadTypeRegistry.playS2C().register(SyncClaimsPayload.TYPE, SyncClaimsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(SyncStudioStatePayload.TYPE, SyncStudioStatePayload.CODEC);
@@ -3171,6 +3183,16 @@ PayloadTypeRegistry.playC2S().register(SetTicketPricePayload.TYPE, SetTicketPric
                 sendAnimalSync(player);
                 sendToast(player, "zootycoon.toast.title.inspector",
                         "zootycoon.license.toast.summon_tier_done", TOAST_SUCCESS, spawned, tier.getDisplayName());
+            });
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(SpawnHunterPayload.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            context.server().execute(() -> {
+                if (player == null || !(player.level() instanceof ServerLevel)) {
+                    return;
+                }
+                net.zootycoon.hunter.ZooHunterManager.spawnHunterNear(player);
             });
         });
     }

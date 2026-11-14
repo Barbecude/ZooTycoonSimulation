@@ -51,6 +51,18 @@ public class ZooCashierEntity extends PathfinderMob {
 
     public static final int STOCK_SLOTS = 5;
 
+    private static final String[] CASHIER_NAMES = new String[]{
+            "Alina", "Amanda", "Anisa", "Arum", "Astrid", "Aulia", "Belinda", "Bianca", "Celine", "Clarissa",
+            "Dahlia", "Danica", "Dea", "Delia", "Dian", "Elisa", "Elvira", "Erina", "Evelyn", "Farah",
+            "Fiona", "Florentia", "Friska", "Galuh", "Giselle", "Hana", "Helena", "Intan", "Irene", "Irma",
+            "Jessica", "Julia", "Kamila", "Karina", "Kartika", "Keisha", "Kirana", "Laila", "Larissa", "Laura",
+            "Lestari", "Lidya", "Mawar", "Meisya", "Mila", "Monica", "Mutia", "Nadia", "Nadira", "Naomi",
+            "Natasha", "Nayla", "Niken", "Novi", "Olivia", "Pamela", "Patricia", "Priska", "Puspita", "Rania",
+            "Regina", "Renata", "Riska", "Rosa", "Rosita", "Sabrina", "Salma", "Sandra", "Sekar", "Selvi",
+            "Shinta", "Silvia", "Sofia", "Sonya", "Syifa", "Tania", "Tari", "Tessa", "Thalia", "Triana",
+            "Vania", "Vivi", "Widya", "Winda", "Yasmin", "Yolanda", "Yulia", "Zakia", "Zelda", "Zoya"
+    };
+
     private static final EntityDataAccessor<String> CASHIER_ROLE =
             SynchedEntityData.defineId(ZooCashierEntity.class, EntityDataSerializers.STRING);
 
@@ -87,11 +99,45 @@ public class ZooCashierEntity extends PathfinderMob {
         super(entityType, level);
         this.setPersistenceRequired();
         if (!level.isClientSide()) {
-            this.setCustomName(Component.literal("Kasir Kebun Binatang"));
-            this.setCustomNameVisible(true);
+            String initialName = CASHIER_NAMES[this.random.nextInt(CASHIER_NAMES.length)];
+            this.setCustomName(Component.literal(initialName));
+            this.setCustomNameVisible(false);
             this.addTag("zootycoon_staff");
             this.addTag("zootycoon_cashier");
         }
+    }
+
+    /** Picks a cashier name from {@link #CASHIER_NAMES} not currently used by another cashier. */
+    public void assignUniqueName(ServerLevel sLevel) {
+        Set<String> used = new HashSet<>();
+        if (sLevel != null && sLevel.getServer() != null) {
+            for (ServerLevel lvl : sLevel.getServer().getAllLevels()) {
+                for (Entity e : lvl.getAllEntities()) {
+                    if (e != this && e instanceof ZooCashierEntity other && other.getCustomName() != null) {
+                        used.add(other.getCustomName().getString());
+                    }
+                }
+            }
+        }
+        List<String> free = new ArrayList<>();
+        for (String n : CASHIER_NAMES) {
+            if (!used.contains(n)) free.add(n);
+        }
+        String chosen = free.isEmpty()
+                ? CASHIER_NAMES[this.random.nextInt(CASHIER_NAMES.length)]
+                : free.get(this.random.nextInt(free.size()));
+        this.setCustomName(Component.literal(chosen));
+        this.setCustomNameVisible(false);
+    }
+
+    private static boolean isLegacyGenericName(String name) {
+        return name == null || name.isBlank()
+                || "Kasir Kebun Binatang".equals(name)
+                || "Kasir Stand Burger".equals(name)
+                || "Kasir Stand Minuman".equals(name)
+                || "Kasir Stand Es Krim".equals(name)
+                || "Kasir Loket Tiket".equals(name)
+                || "Kasir Zoo".equals(name);
     }
 
     @Override
@@ -248,13 +294,17 @@ public class ZooCashierEntity extends PathfinderMob {
 
     public void setCashierRole(String role) {
         this.entityData.set(CASHIER_ROLE, role);
-        switch (role) {
-            case "BURGER" -> this.setCustomName(Component.literal("Kasir Stand Burger"));
-            case "DRINK" -> this.setCustomName(Component.literal("Kasir Stand Minuman"));
-            case "ICE_CREAM" -> this.setCustomName(Component.literal("Kasir Stand Es Krim"));
-            case "TICKET" -> this.setCustomName(Component.literal("Kasir Loket Tiket"));
-            default -> this.setCustomName(Component.literal("Kasir Zoo"));
+        String currentName = this.hasCustomName() && this.getCustomName() != null
+                ? this.getCustomName().getString()
+                : "";
+        if (isLegacyGenericName(currentName)) {
+            if (this.level() instanceof ServerLevel sLevel) {
+                assignUniqueName(sLevel);
+            } else {
+                this.setCustomName(Component.literal(CASHIER_NAMES[this.random.nextInt(CASHIER_NAMES.length)]));
+            }
         }
+        this.setCustomNameVisible(false);
         updateStockStatus();
     }
 

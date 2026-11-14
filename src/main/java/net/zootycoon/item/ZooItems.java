@@ -94,6 +94,15 @@ public class ZooItems {
             new Item.Properties()
     );
 
+    public static final ResourceKey<Item> ZOOKEEPER_GENDER_TOOL_KEY = ResourceKey.create(
+            Registries.ITEM,
+            ZooTycoonMod.id("zookeeper_gender_tool")
+    );
+
+    public static final Item ZOOKEEPER_GENDER_TOOL = new ZookeeperGenderToolItem(
+            new Item.Properties()
+    );
+
     public static final ResourceKey<Item> BUILDER_NOTE_KEY = ResourceKey.create(
             Registries.ITEM,
             ZooTycoonMod.id("builder_note")
@@ -482,6 +491,7 @@ public class ZooItems {
         Registry.register(BuiltInRegistries.ITEM, HUNTER_SPAWN_EGG_KEY, HUNTER_SPAWN_EGG);
         Registry.register(BuiltInRegistries.ITEM, MAGNIFYING_GLASS_KEY, MAGNIFYING_GLASS);
         Registry.register(BuiltInRegistries.ITEM, BROOM_KEY, BROOM);
+        Registry.register(BuiltInRegistries.ITEM, ZOOKEEPER_GENDER_TOOL_KEY, ZOOKEEPER_GENDER_TOOL);
         Registry.register(BuiltInRegistries.ITEM, BUILDER_NOTE_KEY, BUILDER_NOTE);
         Registry.register(BuiltInRegistries.ITEM, INSPECTION_LETTER_KEY, INSPECTION_LETTER);
         Registry.register(BuiltInRegistries.ITEM, LICENSE_BANNER_TIER_1_KEY, LICENSE_BANNER_TIER_1);
@@ -561,6 +571,7 @@ public class ZooItems {
             entries.accept(APPLE_SAUCE);
             entries.accept(MAGNIFYING_GLASS);
             entries.accept(BROOM);
+            entries.accept(ZOOKEEPER_GENDER_TOOL);
             entries.accept(BUILDER_NOTE);
             entries.accept(INSPECTION_LETTER);
             entries.accept(LICENSE_BANNER_TIER_1);

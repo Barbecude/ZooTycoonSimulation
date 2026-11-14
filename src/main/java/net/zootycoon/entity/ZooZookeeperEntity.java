@@ -1317,6 +1317,60 @@ public class ZooZookeeperEntity extends PathfinderMob {
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (hand == InteractionHand.MAIN_HAND && held.is(net.zootycoon.item.ZooItems.ZOOKEEPER_GENDER_TOOL)) {
+            if (!this.level().isClientSide() && player instanceof ServerPlayer sp && this.level() instanceof ServerLevel sLevel) {
+                if (this.ownerUuid == null) {
+                    this.ownerUuid = player.getUUID();
+                }
+                boolean nextMale = !this.isMale();
+                this.setIsMale(nextMale);
+                sLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.2D, this.getZ(), 10, 0.3D, 0.4D, 0.3D, 0.02D);
+                this.level().playSound(null, this.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.8F, nextMale ? 0.9F : 1.2F);
+                String genderKey = nextMale ? "zootycoon.zookeeper.gender.male" : "zootycoon.zookeeper.gender.female";
+                ZooNetworkPayloads.sendToast(
+                        sp,
+                        "zootycoon.toast.title.zookeeper",
+                        "zootycoon.zookeeper.gender_switched",
+                        ZooNetworkPayloads.TOAST_INFO,
+                        this.getName().getString(),
+                        Component.translatable(genderKey).getString()
+                );
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide());
+        }
+
+        if (hand == InteractionHand.MAIN_HAND
+                && held.is(net.minecraft.world.item.Items.NAME_TAG)
+                && held.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
+            String newName = held.getHoverName().getString().trim();
+            if (!newName.isEmpty()) {
+                if (!this.level().isClientSide() && player instanceof ServerPlayer sp && this.level() instanceof ServerLevel sLevel) {
+                    if (this.ownerUuid == null) {
+                        this.ownerUuid = player.getUUID();
+                    }
+                    this.setCustomName(Component.literal(newName));
+                    this.setCustomNameVisible(true);
+                    net.zootycoon.economy.ZooStaffManager.get(sLevel).ensureActiveWageRecord(
+                            this.getUUID(), this.ownerUuid, "zookeeper", newName);
+                    ZooNetworkPayloads.sendAnimalSync(sp);
+                    sLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.2D, this.getZ(), 10, 0.3D, 0.4D, 0.3D, 0.02D);
+                    this.level().playSound(null, this.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.1F);
+                    if (!player.getAbilities().instabuild) {
+                        held.shrink(1);
+                    }
+                    ZooNetworkPayloads.sendToast(
+                            sp,
+                            "zootycoon.toast.title.zookeeper",
+                            "zootycoon.zookeeper.renamed",
+                            ZooNetworkPayloads.TOAST_SUCCESS,
+                            newName
+                    );
+                }
+                return InteractionResult.sidedSuccess(this.level().isClientSide());
+            }
+        }
+
         if (!this.level().isClientSide() && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer sp) {
             if (this.ownerUuid == null) {
                 this.ownerUuid = player.getUUID();
