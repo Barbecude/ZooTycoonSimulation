@@ -34,6 +34,8 @@ public class ZooTycoonMod implements ModInitializer {
         net.zootycoon.sound.ZooSounds.register();
         net.zootycoon.block.ZooBlocks.register();
         net.zootycoon.entity.ZooEntities.register();
+        net.zootycoon.entity.ZooVisitorEntity.VisitorMood.values();
+        net.zootycoon.compat.SablePhysicsCompat.isRagdollEnabled();
 
         // 2. Initialize schematic registry & scan default catalog
         ZooSchematicRegistry.init();
@@ -97,6 +99,7 @@ public class ZooTycoonMod implements ModInitializer {
             net.zootycoon.animal.AnimalBathingManager.reset();
             net.zootycoon.animal.habitat.HabitatEvaluator.reset();
             net.zootycoon.block.entity.ZooThermalBlockEntity.reset();
+            net.zootycoon.compat.SablePhysicsCompat.clearAllSessions();
         });
 
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server -> {

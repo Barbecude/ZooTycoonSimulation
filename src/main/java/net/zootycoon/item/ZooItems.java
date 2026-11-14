@@ -141,6 +141,24 @@ public class ZooItems {
             new Item.Properties()
     );
 
+    public static final ResourceKey<Item> TRUK_1_DAMAGED_BODY_MODEL_KEY = ResourceKey.create(
+            Registries.ITEM,
+            ZooTycoonMod.id("truk_1_damaged_body_model")
+    );
+
+    public static final Item TRUK_1_DAMAGED_BODY_MODEL = new Item(
+            new Item.Properties()
+    );
+
+    public static final ResourceKey<Item> TRUK_2_DAMAGED_BODY_MODEL_KEY = ResourceKey.create(
+            Registries.ITEM,
+            ZooTycoonMod.id("truk_2_damaged_body_model")
+    );
+
+    public static final Item TRUK_2_DAMAGED_BODY_MODEL = new Item(
+            new Item.Properties()
+    );
+
     public static final ResourceKey<Item> BUILDER_NOTE_KEY = ResourceKey.create(
             Registries.ITEM,
             ZooTycoonMod.id("builder_note")
@@ -535,6 +553,8 @@ public class ZooItems {
         Registry.register(BuiltInRegistries.ITEM, ANIMAL_CURE_TOOL_KEY, ANIMAL_CURE_TOOL);
         Registry.register(BuiltInRegistries.ITEM, TRUK_2_SPAWN_EGG_KEY, TRUK_2_SPAWN_EGG);
         Registry.register(BuiltInRegistries.ITEM, TRUK_2_BODY_MODEL_KEY, TRUK_2_BODY_MODEL);
+        Registry.register(BuiltInRegistries.ITEM, TRUK_1_DAMAGED_BODY_MODEL_KEY, TRUK_1_DAMAGED_BODY_MODEL);
+        Registry.register(BuiltInRegistries.ITEM, TRUK_2_DAMAGED_BODY_MODEL_KEY, TRUK_2_DAMAGED_BODY_MODEL);
         Registry.register(BuiltInRegistries.ITEM, BUILDER_NOTE_KEY, BUILDER_NOTE);
         Registry.register(BuiltInRegistries.ITEM, INSPECTION_LETTER_KEY, INSPECTION_LETTER);
         Registry.register(BuiltInRegistries.ITEM, LICENSE_BANNER_TIER_1_KEY, LICENSE_BANNER_TIER_1);

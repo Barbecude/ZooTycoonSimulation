@@ -68,6 +68,30 @@ public class ZooVehicleEntity extends Entity {
     private static final EntityDataAccessor<Boolean> DATA_HEADLIGHTS = SynchedEntityData.defineId(
             ZooVehicleEntity.class, EntityDataSerializers.BOOLEAN
     );
+    private static final EntityDataAccessor<Boolean> DATA_DAMAGED = SynchedEntityData.defineId(
+            ZooVehicleEntity.class, EntityDataSerializers.BOOLEAN
+    );
+    private static final EntityDataAccessor<Integer> DATA_CRASH_TICKS = SynchedEntityData.defineId(
+            ZooVehicleEntity.class, EntityDataSerializers.INT
+    );
+    private static final EntityDataAccessor<Float> DATA_CRASH_PITCH = SynchedEntityData.defineId(
+            ZooVehicleEntity.class, EntityDataSerializers.FLOAT
+    );
+    private static final EntityDataAccessor<Float> DATA_CRASH_ROLL = SynchedEntityData.defineId(
+            ZooVehicleEntity.class, EntityDataSerializers.FLOAT
+    );
+    private static final EntityDataAccessor<Float> DATA_CRASH_BOUNCE_Y = SynchedEntityData.defineId(
+            ZooVehicleEntity.class, EntityDataSerializers.FLOAT
+    );
+    private static final EntityDataAccessor<Float> DATA_ENGINE_PITCH = SynchedEntityData.defineId(
+            ZooVehicleEntity.class, EntityDataSerializers.FLOAT
+    );
+    private static final EntityDataAccessor<Float> DATA_ENGINE_ROLL = SynchedEntityData.defineId(
+            ZooVehicleEntity.class, EntityDataSerializers.FLOAT
+    );
+    private static final EntityDataAccessor<Float> DATA_ENGINE_BOUNCE_Y = SynchedEntityData.defineId(
+            ZooVehicleEntity.class, EntityDataSerializers.FLOAT
+    );
 
     public record WheelSpec(int cmd, float scale, Vec3 offset, boolean steered) {}
 
@@ -430,7 +454,15 @@ public class ZooVehicleEntity extends Entity {
     private int engineSoundTimer = 0;
     private int brakeSoundTimer = 0;
     private int crashSoundCooldown = 0;
+    private int hardCrashCooldown = 0;
     private float prevTickSpeed = 0.0f;
+    private float recentPeakSpeed = 0.0f;
+    private float prevCrashPitch = 0.0f;
+    private float prevCrashRoll = 0.0f;
+    private float prevCrashBounceY = 0.0f;
+    private float prevEnginePitch = 0.0f;
+    private float prevEngineRoll = 0.0f;
+    private float prevEngineBounceY = 0.0f;
     private int lastGearStep = 0;
     private int lerpSteps = 0;
     private double lerpX;
@@ -458,6 +490,83 @@ public class ZooVehicleEntity extends Entity {
         builder.define(DATA_SPEED, 0.0f);
         builder.define(DATA_BRAKING, false);
         builder.define(DATA_HEADLIGHTS, false);
+        builder.define(DATA_DAMAGED, false);
+        builder.define(DATA_CRASH_TICKS, 0);
+        builder.define(DATA_CRASH_PITCH, 0.0f);
+        builder.define(DATA_CRASH_ROLL, 0.0f);
+        builder.define(DATA_CRASH_BOUNCE_Y, 0.0f);
+        builder.define(DATA_ENGINE_PITCH, 0.0f);
+        builder.define(DATA_ENGINE_ROLL, 0.0f);
+        builder.define(DATA_ENGINE_BOUNCE_Y, 0.0f);
+    }
+
+    public static boolean isCrashableTruckType(String typeId) {
+        return "zil-130".equals(typeId) || "zil-130_black".equals(typeId);
+    }
+
+    public boolean isCrashableTruck() {
+        return isCrashableTruckType(getVehicleType());
+    }
+
+    /**
+     * Truk 1 (zil-130) is much more durable and only dents at the front bumper/hood when crashing into Truk 2.
+     */
+    public boolean isDurableTruck() {
+        return "zil-130".equals(getVehicleType());
+    }
+
+    public boolean isDamaged() {
+        return this.entityData.get(DATA_DAMAGED);
+    }
+
+    public void setDamaged(boolean damaged) {
+        this.entityData.set(DATA_DAMAGED, damaged);
+        if (!damaged) {
+            this.entityData.set(DATA_CRASH_TICKS, 0);
+            this.entityData.set(DATA_CRASH_PITCH, 0.0f);
+            this.entityData.set(DATA_CRASH_ROLL, 0.0f);
+            this.entityData.set(DATA_CRASH_BOUNCE_Y, 0.0f);
+            this.entityData.set(DATA_ENGINE_PITCH, 0.0f);
+            this.entityData.set(DATA_ENGINE_ROLL, 0.0f);
+            this.entityData.set(DATA_ENGINE_BOUNCE_Y, 0.0f);
+            net.zootycoon.compat.SablePhysicsCompat.stopCrashRagdoll(this.getUUID());
+        } else if (this.entityData.get(DATA_CRASH_TICKS) <= 0) {
+            var pose = net.zootycoon.compat.SablePhysicsCompat.getRestingDamagedPose(isDurableTruck());
+            this.entityData.set(DATA_CRASH_PITCH, pose.pitchDeg());
+            this.entityData.set(DATA_CRASH_ROLL, pose.rollDeg());
+            this.entityData.set(DATA_CRASH_BOUNCE_Y, pose.bounceY());
+            this.entityData.set(DATA_ENGINE_PITCH, pose.enginePitchDeg());
+            this.entityData.set(DATA_ENGINE_ROLL, pose.engineRollDeg());
+            this.entityData.set(DATA_ENGINE_BOUNCE_Y, pose.engineBounceY());
+        }
+    }
+
+    public int getCrashTicks() {
+        return this.entityData.get(DATA_CRASH_TICKS);
+    }
+
+    public float getCrashPitch(float partialTick) {
+        return Mth.lerp(partialTick, this.prevCrashPitch, this.entityData.get(DATA_CRASH_PITCH));
+    }
+
+    public float getCrashRoll(float partialTick) {
+        return Mth.lerp(partialTick, this.prevCrashRoll, this.entityData.get(DATA_CRASH_ROLL));
+    }
+
+    public float getCrashBounceY(float partialTick) {
+        return Mth.lerp(partialTick, this.prevCrashBounceY, this.entityData.get(DATA_CRASH_BOUNCE_Y));
+    }
+
+    public float getEnginePitch(float partialTick) {
+        return Mth.lerp(partialTick, this.prevEnginePitch, this.entityData.get(DATA_ENGINE_PITCH));
+    }
+
+    public float getEngineRoll(float partialTick) {
+        return Mth.lerp(partialTick, this.prevEngineRoll, this.entityData.get(DATA_ENGINE_ROLL));
+    }
+
+    public float getEngineBounceY(float partialTick) {
+        return Mth.lerp(partialTick, this.prevEngineBounceY, this.entityData.get(DATA_ENGINE_BOUNCE_Y));
     }
 
     public boolean hasHeadlightsOn() {
@@ -610,6 +719,15 @@ public class ZooVehicleEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
+        this.prevCrashPitch = this.entityData.get(DATA_CRASH_PITCH);
+        this.prevCrashRoll = this.entityData.get(DATA_CRASH_ROLL);
+        this.prevCrashBounceY = this.entityData.get(DATA_CRASH_BOUNCE_Y);
+        this.prevEnginePitch = this.entityData.get(DATA_ENGINE_PITCH);
+        this.prevEngineRoll = this.entityData.get(DATA_ENGINE_ROLL);
+        this.prevEngineBounceY = this.entityData.get(DATA_ENGINE_BOUNCE_Y);
+        if (this.hardCrashCooldown > 0) {
+            this.hardCrashCooldown--;
+        }
         this.tickLerp();
 
         VehicleSpec spec = getSpec();
@@ -735,6 +853,8 @@ public class ZooVehicleEntity extends Entity {
                 this.entityData.set(DATA_WHEEL_SPIN, this.localWheelSpin);
                 this.entityData.set(DATA_BRAKING, false);
             }
+            this.recentPeakSpeed = Math.max(Math.abs(this.entityData.get(DATA_SPEED)), this.recentPeakSpeed * 0.85f);
+            this.tickServerHardCrashAndRagdoll(driver);
         } else {
             if (!this.isControlledByLocalInstance()) {
                 this.localSteerAngle = this.entityData.get(DATA_STEER_ANGLE);
@@ -949,7 +1069,216 @@ public class ZooVehicleEntity extends Entity {
             );
             this.crashSoundCooldown = 15;
         }
+
+        // 5. Front engine hood smoke when truck is damaged
+        if (this.isCrashableTruck() && this.isDamaged()) {
+            Vec3 hoodWorld = this.position().add(rotateLocalOffset(new Vec3(0.0, 1.42, 2.35), this.getYRot()));
+            if (!this.isDurableTruck()) {
+                // Truk 2 (heavily damaged): continuous dark smoke & occasional sparks from crumpled hood
+                if (this.tickCount % 2 == 0) {
+                    this.level().addParticle(
+                            ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                            hoodWorld.x + (this.random.nextDouble() - 0.5) * 0.55,
+                            hoodWorld.y,
+                            hoodWorld.z + (this.random.nextDouble() - 0.5) * 0.55,
+                            (this.random.nextDouble() - 0.5) * 0.015,
+                            0.035 + this.random.nextDouble() * 0.02,
+                            (this.random.nextDouble() - 0.5) * 0.015
+                    );
+                }
+                if (this.tickCount % 4 == 0) {
+                    this.level().addParticle(
+                            ParticleTypes.LARGE_SMOKE,
+                            hoodWorld.x + (this.random.nextDouble() - 0.5) * 0.45,
+                            hoodWorld.y + 0.05,
+                            hoodWorld.z + (this.random.nextDouble() - 0.5) * 0.45,
+                            0.0,
+                            0.04,
+                            0.0
+                    );
+                }
+            } else if (this.tickCount % 10 == 0) {
+                // Truk 1 (durable, only front bumper/hood dented): light wisp of steam
+                this.level().addParticle(
+                        ParticleTypes.SMOKE,
+                        hoodWorld.x + (this.random.nextDouble() - 0.5) * 0.35,
+                        hoodWorld.y,
+                        hoodWorld.z + (this.random.nextDouble() - 0.5) * 0.35,
+                        0.0,
+                        0.025,
+                        0.0
+                );
+            }
+        }
         this.prevTickSpeed = speed;
+    }
+
+    private void tickServerHardCrashAndRagdoll(Player driver) {
+        if (!isCrashableTruck()) {
+            return;
+        }
+
+        // 1. Step active Sable ragdoll pose or maintain resting damaged pose
+        int activeCrashTicks = this.entityData.get(DATA_CRASH_TICKS);
+        if (!net.zootycoon.compat.SablePhysicsCompat.isRagdollEnabled()) {
+            if (activeCrashTicks > 0) {
+                this.entityData.set(DATA_CRASH_TICKS, 0);
+            }
+            this.entityData.set(DATA_CRASH_PITCH, 0.0f);
+            this.entityData.set(DATA_CRASH_ROLL, 0.0f);
+            this.entityData.set(DATA_CRASH_BOUNCE_Y, 0.0f);
+            this.entityData.set(DATA_ENGINE_PITCH, 0.0f);
+            this.entityData.set(DATA_ENGINE_ROLL, 0.0f);
+            this.entityData.set(DATA_ENGINE_BOUNCE_Y, 0.0f);
+        } else if (activeCrashTicks > 0) {
+            var pose = net.zootycoon.compat.SablePhysicsCompat.stepCrashRagdoll(this.getUUID());
+            this.entityData.set(DATA_CRASH_TICKS, activeCrashTicks - 1);
+            this.entityData.set(DATA_CRASH_PITCH, pose.pitchDeg());
+            this.entityData.set(DATA_CRASH_ROLL, pose.rollDeg());
+            this.entityData.set(DATA_CRASH_BOUNCE_Y, pose.bounceY());
+            this.entityData.set(DATA_ENGINE_PITCH, pose.enginePitchDeg());
+            this.entityData.set(DATA_ENGINE_ROLL, pose.engineRollDeg());
+            this.entityData.set(DATA_ENGINE_BOUNCE_Y, pose.engineBounceY());
+        } else if (this.isDamaged()) {
+            var pose = net.zootycoon.compat.SablePhysicsCompat.getRestingDamagedPose(this.isDurableTruck());
+            this.entityData.set(DATA_CRASH_PITCH, pose.pitchDeg());
+            this.entityData.set(DATA_CRASH_ROLL, pose.rollDeg());
+            this.entityData.set(DATA_CRASH_BOUNCE_Y, pose.bounceY());
+            this.entityData.set(DATA_ENGINE_PITCH, pose.enginePitchDeg());
+            this.entityData.set(DATA_ENGINE_ROLL, pose.engineRollDeg());
+            this.entityData.set(DATA_ENGINE_BOUNCE_Y, pose.engineBounceY());
+        }
+
+        if (this.hardCrashCooldown > 0) {
+            return;
+        }
+
+        // 2. Detect hard collision with another truck (Truk 1 vs Truk 2) or obstacle
+        float effectiveSpeed = Math.max(Math.abs(this.entityData.get(DATA_SPEED)), this.recentPeakSpeed);
+        boolean throttleActive = driver != null && Math.abs(driver.zza) > 0.05f;
+        if (effectiveSpeed < 0.14f && !(throttleActive && effectiveSpeed >= 0.09f)) {
+            return;
+        }
+
+        double rad = Math.toRadians(this.getYRot());
+        Vec3 forwardDir = new Vec3(-Math.sin(rad), 0.0, Math.cos(rad));
+
+        List<ZooVehicleEntity> nearbyVehicles = this.level().getEntitiesOfClass(
+                ZooVehicleEntity.class,
+                this.getBoundingBox().inflate(0.85),
+                other -> other != this && other.isAlive() && other.isCrashableTruck()
+        );
+
+        if (!nearbyVehicles.isEmpty()) {
+            float crashSpeed = Math.max(0.28f, effectiveSpeed);
+            this.triggerHardCrash(forwardDir, crashSpeed);
+            for (ZooVehicleEntity other : nearbyVehicles) {
+                Vec3 dirToOther = other.position().subtract(this.position());
+                if (dirToOther.lengthSqr() < 1.0E-4) {
+                    dirToOther = forwardDir;
+                } else {
+                    dirToOther = dirToOther.normalize();
+                }
+                other.triggerHardCrash(dirToOther, crashSpeed);
+            }
+        } else if (this.horizontalCollision && effectiveSpeed >= 0.28f) {
+            this.triggerHardCrash(forwardDir, effectiveSpeed);
+        }
+    }
+
+    /**
+     * Triggers a hard crash on Truk 1 (zil-130) or Truk 2 (zil-130_black):
+     * 1. Ejects all animals from the cargo bed.
+     * 2. Switches texture & model to dented/dirty state (light front dent for Truk 1, full dirty/dented for Truk 2).
+     * 3. Starts 3D ragdoll physics for chassis & engine via SablePhysicsCompat.
+     */
+    public void triggerHardCrash(Vec3 impactDir, float impactSpeed) {
+        if (!isCrashableTruck() || this.hardCrashCooldown > 0) {
+            return;
+        }
+        this.hardCrashCooldown = 60;
+        this.currentSpeed = 0.0f;
+        this.recentPeakSpeed = 0.0f;
+        this.entityData.set(DATA_SPEED, 0.0f);
+        this.entityData.set(DATA_DAMAGED, true);
+
+        // 1. Eject cargo animals from trunk
+        ejectCargoAnimalsOnCrash();
+
+        // 2. Start Sable 3D ragdoll physics for chassis & engine
+        if (net.zootycoon.compat.SablePhysicsCompat.isRagdollEnabled()) {
+            this.entityData.set(DATA_CRASH_TICKS, net.zootycoon.compat.SablePhysicsCompat.RAGDOLL_DURATION_TICKS);
+            var pose = net.zootycoon.compat.SablePhysicsCompat.startCrashRagdoll(
+                    this.level(),
+                    this.getUUID(),
+                    this.position(),
+                    this.getYRot(),
+                    impactDir,
+                    impactSpeed,
+                    this.isDurableTruck()
+            );
+            this.entityData.set(DATA_CRASH_PITCH, pose.pitchDeg());
+            this.entityData.set(DATA_CRASH_ROLL, pose.rollDeg());
+            this.entityData.set(DATA_CRASH_BOUNCE_Y, pose.bounceY());
+            this.entityData.set(DATA_ENGINE_PITCH, pose.enginePitchDeg());
+            this.entityData.set(DATA_ENGINE_ROLL, pose.engineRollDeg());
+            this.entityData.set(DATA_ENGINE_BOUNCE_Y, pose.engineBounceY());
+        } else {
+            this.entityData.set(DATA_CRASH_TICKS, 0);
+        }
+
+        // 3. Play crash audio & spawn impact smoke/debris particles on server
+        if (!this.level().isClientSide()) {
+            this.level().playSound(null, this.blockPosition(), ZooSounds.VEH_CRASH, SoundSource.PLAYERS, 1.2f, 0.85f);
+            this.level().playSound(null, this.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.75f, 0.65f);
+            this.level().playSound(null, this.blockPosition(), SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.PLAYERS, 0.9f, 0.75f);
+
+            if (this.level() instanceof net.minecraft.server.level.ServerLevel sLevel) {
+                Vec3 hoodPos = this.position().add(rotateLocalOffset(new Vec3(0.0, 1.35, 2.35), this.getYRot()));
+                int smokeCount = this.isDurableTruck() ? 10 : 28;
+                sLevel.sendParticles(ParticleTypes.LARGE_SMOKE, hoodPos.x, hoodPos.y, hoodPos.z, smokeCount, 0.45, 0.25, 0.45, 0.04);
+                sLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, hoodPos.x, hoodPos.y, hoodPos.z, smokeCount / 2, 0.35, 0.20, 0.35, 0.02);
+                sLevel.sendParticles(ParticleTypes.CRIT, hoodPos.x, hoodPos.y, hoodPos.z, 16, 0.50, 0.30, 0.50, 0.18);
+            }
+        }
+    }
+
+    public int ejectCargoAnimalsOnCrash() {
+        List<Entity> cargo = getCargoPassengers();
+        if (cargo.isEmpty()) {
+            return 0;
+        }
+        VehicleSpec spec = getSpec();
+        Vec3 rearBase = this.position().add(rotateLocalOffset(
+                spec.hasTrunk() ? spec.trunkPickupOffset().add(0.0, 0.35, -1.1) : new Vec3(0.0, 0.35, -2.5),
+                this.getYRot()
+        ));
+
+        int ejected = 0;
+        for (int i = 0; i < cargo.size(); i++) {
+            Entity passenger = cargo.get(i);
+            dismountCooldowns.put(passenger.getUUID(), this.tickCount + 160);
+            passenger.stopRiding();
+
+            double sideSign = (i % 2 == 0) ? 1.0 : -1.0;
+            Vec3 scatterOffset = rotateLocalOffset(new Vec3(sideSign * (0.85 + 0.35 * i), 0.2, -0.6 - 0.55 * i), this.getYRot());
+            double targetX = rearBase.x + scatterOffset.x;
+            double targetY = rearBase.y;
+            double targetZ = rearBase.z + scatterOffset.z;
+
+            passenger.teleportTo(targetX, targetY, targetZ);
+            Vec3 flingVel = rotateLocalOffset(new Vec3(sideSign * 0.24, 0.28, -0.32), this.getYRot());
+            passenger.setDeltaMovement(flingVel);
+            passenger.hasImpulse = true;
+
+            if (passenger instanceof Mob mob) {
+                Vec3 fleeTarget = passenger.position().add(rotateLocalOffset(new Vec3(sideSign * 5.0, 0.0, -6.0), this.getYRot()));
+                mob.getNavigation().moveTo(fleeTarget.x, fleeTarget.y, fleeTarget.z, 1.35);
+                mob.playAmbientSound();
+            }
+            ejected++;
+        }
+        return ejected;
     }
 
     public boolean tryLoadNearbyAnimal(Player player) {
@@ -1154,6 +1483,15 @@ public class ZooVehicleEntity extends Entity {
             return InteractionResult.sidedSuccess(this.level().isClientSide());
         }
 
+        // 1b. Iron Ingot repairs a damaged truck back to pristine condition (useful for filming retakes)
+        if (held.is(Items.IRON_INGOT) && this.isDamaged()) {
+            if (!this.level().isClientSide()) {
+                this.setDamaged(false);
+                this.level().playSound(null, this.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.8f, 1.1f);
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide());
+        }
+
         // 2. Sneak + Right-Click: Unload animals from trunk if any; if empty, pick up vehicle
         if (player.isSecondaryUseActive()) {
             if (!this.level().isClientSide()) {
@@ -1222,6 +1560,12 @@ public class ZooVehicleEntity extends Entity {
     }
 
     @Override
+    public void remove(RemovalReason reason) {
+        net.zootycoon.compat.SablePhysicsCompat.stopCrashRagdoll(this.getUUID());
+        super.remove(reason);
+    }
+
+    @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         if (tag.contains("VehicleType")) {
             setVehicleType(tag.getString("VehicleType"));
@@ -1229,12 +1573,16 @@ public class ZooVehicleEntity extends Entity {
         if (tag.contains("HeadlightsOn")) {
             setHeadlightsOn(tag.getBoolean("HeadlightsOn"));
         }
+        if (tag.contains("Damaged")) {
+            setDamaged(tag.getBoolean("Damaged"));
+        }
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putString("VehicleType", getVehicleType());
         tag.putBoolean("HeadlightsOn", hasHeadlightsOn());
+        tag.putBoolean("Damaged", isDamaged());
     }
 
     @Override

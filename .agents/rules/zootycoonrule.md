@@ -68,3 +68,5 @@ fungsi yang belum fix atau belum ada atau masih cacat (Dilarang mengerjakan semu
 22. inspector logic
 
 fungsi yg belum ada atau masih cacat (jangan eksekusi fitur ini sebelum secara eksplisit diminta) 
+
+1. ketika khusus kendaraan truck 1 dan truck 2 bertabrakan dengan keras satwa lepas dari bagasi dan teksture kendaraan berubah jadi kumuh penyok, kotor lalu ada efek physics ragdoll untuk engine pake library https://github.com/ryanhcode/sable. pastikan tidak force close

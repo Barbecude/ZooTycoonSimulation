@@ -206,7 +206,7 @@ public class ZooWorldIndicatorRenderer {
                     float maxHp = syncData.maxHealth() > 0 ? syncData.maxHealth() : living.getMaxHealth();
                     if (syncData.health() <= (maxHp * 0.5f)) {
                         boolean critHp = syncData.health() <= (maxHp * 0.2f);
-                        float hpSize = critHp ? (0.20f + (float) (Math.sin(now / 150.0) * 0.03)) : 0.18f;
+                        float hpSize = critHp ? (0.22f + (float) (Math.sin(now / 150.0) * 0.03)) : 0.20f;
                         alerts.add(new AnimalAlert(HEALTH_TEXTURE, hpSize, hpSize, 0.0f, 0.0f, 255, critHp ? 180 : 255, critHp ? 180 : 255));
                     }
 

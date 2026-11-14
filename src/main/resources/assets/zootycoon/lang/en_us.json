@@ -1067,7 +1067,7 @@
   "zootycoon.seed_preview.fast_badge": "FastGen +80%",
   "zootycoon.seed_preview.btn.randomize": "Acak Seed",
   "zootycoon.seed_preview.tooltip.controls": "Drag: Geser Peta | Scroll: Zoom",
-  "zootycoon.hologram.sick_status": "Condition: Sick",
+  "zootycoon.hologram.sick_status": "Kondisi sedang sakit",
   "zootycoon.animal.recovered_toast": "%s has recovered after treatment at the Animal Care Center.",
   "zootycoon.command.satwa.state_sick": "Sick",
   "zootycoon.command.satwa.state_healthy": "Healthy",
@@ -1144,5 +1144,10 @@
   "zootycoon.zookeeper.gender.male": "Male",
   "zootycoon.zookeeper.gender.female": "Female",
   "zootycoon.zookeeper.gender_switched": "%s appearance switched to %s.",
-  "zootycoon.zookeeper.renamed": "Zookeeper renamed to %s."
+  "zootycoon.zookeeper.renamed": "Zookeeper renamed to %s.",
+  "item.zootycoon.truk_1_damaged_body_model": "Dented Truck 1 Body Model",
+  "item.zootycoon.truk_2_damaged_body_model": "Damaged Truck 2 Body Model",
+  "zootycoon.command.ragdol.enabled": "Vehicle ragdoll physics effect enabled.",
+  "zootycoon.command.ragdol.disabled": "Vehicle ragdoll physics effect disabled.",
+  "zootycoon.command.help.ragdol": "/zootycoon ragdol [on|off] - Toggle vehicle ragdoll physics effect"
 }

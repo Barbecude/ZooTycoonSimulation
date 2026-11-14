@@ -1146,5 +1146,10 @@
   "zootycoon.zookeeper.gender.male": "Laki-laki",
   "zootycoon.zookeeper.gender.female": "Perempuan",
   "zootycoon.zookeeper.gender_switched": "Tampilan %s diubah menjadi %s.",
-  "zootycoon.zookeeper.renamed": "Nama Zookeeper diubah menjadi %s."
+  "zootycoon.zookeeper.renamed": "Nama Zookeeper diubah menjadi %s.",
+  "item.zootycoon.truk_1_damaged_body_model": "Model Bodi Truk 1 Penyok",
+  "item.zootycoon.truk_2_damaged_body_model": "Model Bodi Truk 2 Rusak",
+  "zootycoon.command.ragdol.enabled": "Efek physics ragdoll kendaraan diaktifkan.",
+  "zootycoon.command.ragdol.disabled": "Efek physics ragdoll kendaraan dinonaktifkan.",
+  "zootycoon.command.help.ragdol": "/zootycoon ragdol [on|off] - Toggle efek physics ragdoll kendaraan"
 }

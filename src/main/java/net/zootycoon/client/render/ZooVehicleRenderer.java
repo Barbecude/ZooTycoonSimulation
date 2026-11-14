@@ -27,6 +27,9 @@ public class ZooVehicleRenderer extends EntityRenderer<ZooVehicleEntity> {
 
     private static final Map<Integer, ItemStack> MODEL_STACK_CACHE = new ConcurrentHashMap<>();
     private static ItemStack truk2BodyStack;
+    private static ItemStack truk1DamagedBodyStack;
+    private static ItemStack truk2DamagedBodyStack;
+    private static ItemStack engineBlockStack;
 
     public ZooVehicleRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -41,14 +44,34 @@ public class ZooVehicleRenderer extends EntityRenderer<ZooVehicleEntity> {
         });
     }
 
-    private static ItemStack getBodyModelStack(ZooVehicleEntity.VehicleSpec spec) {
+    private static ItemStack getBodyModelStack(ZooVehicleEntity entity, ZooVehicleEntity.VehicleSpec spec) {
+        boolean damaged = entity.isDamaged();
         if (spec.bodyCmd() == 10060) {
+            if (damaged) {
+                if (truk2DamagedBodyStack == null) {
+                    truk2DamagedBodyStack = new ItemStack(net.zootycoon.item.ZooItems.TRUK_2_DAMAGED_BODY_MODEL);
+                }
+                return truk2DamagedBodyStack;
+            }
             if (truk2BodyStack == null) {
                 truk2BodyStack = new ItemStack(net.zootycoon.item.ZooItems.TRUK_2_BODY_MODEL);
             }
             return truk2BodyStack;
         }
+        if (spec.bodyCmd() == 10025 && damaged) {
+            if (truk1DamagedBodyStack == null) {
+                truk1DamagedBodyStack = new ItemStack(net.zootycoon.item.ZooItems.TRUK_1_DAMAGED_BODY_MODEL);
+            }
+            return truk1DamagedBodyStack;
+        }
         return getModelStack(spec.bodyCmd());
+    }
+
+    private static ItemStack getEngineBlockStack() {
+        if (engineBlockStack == null) {
+            engineBlockStack = new ItemStack(Items.BLAST_FURNACE);
+        }
+        return engineBlockStack;
     }
 
     @Override
@@ -61,20 +84,55 @@ public class ZooVehicleRenderer extends EntityRenderer<ZooVehicleEntity> {
         float clearanceY = spec.groundClearanceY();
         float steerAngle = entity.getSteerAngle();
         float wheelSpin = entity.getWheelSpin();
+        float crashPitch = entity.getCrashPitch(partialTick);
+        float crashRoll = entity.getCrashRoll(partialTick);
+        float crashBounceY = entity.getCrashBounceY(partialTick);
 
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
 
-        // 1. Vehicle Body
+        // 1. Vehicle Body (with 3D Sable crash ragdoll pitch, roll & vertical bounce)
         if (spec.bodyCmd() > 0) {
             poseStack.pushPose();
             Vec3 bodyOff = spec.bodyOffset();
-            poseStack.translate(bodyOff.x, clearanceY + bodyOff.y, bodyOff.z);
+            poseStack.translate(bodyOff.x, clearanceY + bodyOff.y + crashBounceY, bodyOff.z);
+            if (Math.abs(crashPitch) > 0.01f) {
+                poseStack.mulPose(Axis.XP.rotationDegrees(crashPitch));
+            }
+            if (Math.abs(crashRoll) > 0.01f) {
+                poseStack.mulPose(Axis.ZP.rotationDegrees(crashRoll));
+            }
             float bScale = spec.bodyScale();
             poseStack.scale(bScale, bScale, bScale);
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
             itemRenderer.renderStatic(
-                    getBodyModelStack(spec),
+                    getBodyModelStack(entity, spec),
+                    ItemDisplayContext.NONE,
+                    packedLight,
+                    OverlayTexture.NO_OVERLAY,
+                    poseStack,
+                    buffer,
+                    entity.level(),
+                    entity.getId()
+            );
+            poseStack.popPose();
+        }
+
+        // 1b. 3D Engine Ragdoll Physics Block inside/under front hood when damaged & ragdoll active
+        if (entity.isCrashableTruck() && entity.isDamaged() && (Math.abs(crashPitch) > 0.05f || Math.abs(crashRoll) > 0.05f || entity.getCrashTicks() > 0)) {
+            float engPitch = entity.getEnginePitch(partialTick);
+            float engRoll = entity.getEngineRoll(partialTick);
+            float engBounce = entity.getEngineBounceY(partialTick);
+            boolean durable = entity.isDurableTruck();
+
+            poseStack.pushPose();
+            poseStack.translate(durable ? 0.0 : 0.08, clearanceY + (durable ? 0.88 : 1.02) + crashBounceY + engBounce, 2.15);
+            poseStack.mulPose(Axis.XP.rotationDegrees(crashPitch + engPitch));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(crashRoll + engRoll));
+            float eScale = durable ? 0.65f : 0.82f;
+            poseStack.scale(eScale, eScale, eScale);
+            itemRenderer.renderStatic(
+                    getEngineBlockStack(),
                     ItemDisplayContext.NONE,
                     packedLight,
                     OverlayTexture.NO_OVERLAY,
@@ -90,7 +148,13 @@ public class ZooVehicleRenderer extends EntityRenderer<ZooVehicleEntity> {
         if (spec.steerCmd() > 0) {
             poseStack.pushPose();
             Vec3 steerOff = spec.steerOffset();
-            poseStack.translate(steerOff.x, clearanceY + steerOff.y, steerOff.z);
+            poseStack.translate(steerOff.x, clearanceY + steerOff.y + crashBounceY, steerOff.z);
+            if (Math.abs(crashPitch) > 0.01f) {
+                poseStack.mulPose(Axis.XP.rotationDegrees(crashPitch));
+            }
+            if (Math.abs(crashRoll) > 0.01f) {
+                poseStack.mulPose(Axis.ZP.rotationDegrees(crashRoll));
+            }
             poseStack.mulPose(Axis.ZP.rotationDegrees(-steerAngle * 2.5F));
             float sScale = spec.steerScale();
             poseStack.scale(sScale, sScale, sScale);
@@ -114,7 +178,11 @@ public class ZooVehicleRenderer extends EntityRenderer<ZooVehicleEntity> {
             Vec3 wOff = wheel.offset();
             poseStack.translate(wOff.x, clearanceY + wOff.y, wOff.z);
             if (wheel.steered()) {
-                poseStack.mulPose(Axis.YP.rotationDegrees(steerAngle));
+                float damagedToe = (entity.isDamaged() && !entity.isDurableTruck()) ? (wOff.x > 0 ? -14.0f : 9.0f) : 0.0f;
+                poseStack.mulPose(Axis.YP.rotationDegrees(steerAngle + damagedToe));
+                if (entity.isDamaged() && !entity.isDurableTruck() && Math.abs(crashRoll) > 0.05f) {
+                    poseStack.mulPose(Axis.ZP.rotationDegrees(wOff.x > 0 ? 10.0f : -6.0f));
+                }
             }
             poseStack.mulPose(Axis.XP.rotationDegrees(wheelSpin));
             float wScale = wheel.scale();

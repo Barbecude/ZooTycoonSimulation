@@ -91,7 +91,10 @@ public class ZooCommands {
                             .then(Commands.argument("nama", StringArgumentType.greedyString())
                                     .executes(ctx -> executeGiveCustomSurat(ctx.getSource(), StringArgumentType.getString(ctx, "nama")))
                             )
-                    );
+                    )
+                    // 9. /zootycoon ragdol & /zootycoon ragdoll (toggle or explicit on/off)
+                    .then(buildRagdollCommand("ragdol"))
+                    .then(buildRagdollCommand("ragdoll"));
 
             dispatcher.register(root);
 
@@ -535,6 +538,35 @@ public class ZooCommands {
         source.sendSuccess(() -> Component.literal("/zootycoon haus [jumlah] - Spawn pengunjung dengan mood haus").withStyle(ChatFormatting.GRAY), false);
         source.sendSuccess(() -> Component.literal("/zootycoon toilet [jumlah] - Spawn pengunjung dengan mood toilet").withStyle(ChatFormatting.GRAY), false);
         source.sendSuccess(() -> Component.literal("/zootycoon takut [jumlah] - Spawn pengunjung dengan mood takut").withStyle(ChatFormatting.GRAY), false);
+        source.sendSuccess(() -> Component.translatable("zootycoon.command.help.ragdol").withStyle(ChatFormatting.YELLOW), false);
+        return 1;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildRagdollCommand(String literalName) {
+        return Commands.literal(literalName)
+                .executes(ctx -> executeToggleRagdoll(ctx.getSource(), null))
+                .then(Commands.literal("on")
+                        .executes(ctx -> executeToggleRagdoll(ctx.getSource(), Boolean.TRUE))
+                )
+                .then(Commands.literal("off")
+                        .executes(ctx -> executeToggleRagdoll(ctx.getSource(), Boolean.FALSE))
+                )
+                .then(Commands.argument("enabled", BoolArgumentType.bool())
+                        .executes(ctx -> executeToggleRagdoll(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))
+                );
+    }
+
+    public static int executeToggleRagdoll(CommandSourceStack source, Boolean explicitState) {
+        boolean active;
+        if (explicitState != null) {
+            net.zootycoon.compat.SablePhysicsCompat.setRagdollEnabled(explicitState);
+            active = explicitState;
+        } else {
+            active = net.zootycoon.compat.SablePhysicsCompat.toggleRagdoll();
+        }
+        String key = active ? "zootycoon.command.ragdol.enabled" : "zootycoon.command.ragdol.disabled";
+        ChatFormatting color = active ? ChatFormatting.GREEN : ChatFormatting.RED;
+        source.sendSuccess(() -> Component.translatable(key).withStyle(color), false);
         return 1;
     }
 }
