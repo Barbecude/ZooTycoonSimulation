@@ -559,19 +559,29 @@ public class ConstructionSite {
             }
         }
 
-        for (int i = 0; i < pendingBlocks.size(); i++) {
-            var info = pendingBlocks.get(i);
-            if (!isCreative && !hasAvailableItemFor(info)) {
-                continue;
+        for (int phase = 0; phase <= 2; phase++) {
+            boolean hasUnplacedInPhase = false;
+            for (int i = 0; i < pendingBlocks.size(); i++) {
+                var info = pendingBlocks.get(i);
+                if (net.zootycoon.schematic.SchematicScanner.getPlacementPhase(info.state()) != phase) {
+                    continue;
+                }
+                BlockPos pos = origin.offset(info.pos());
+                net.minecraft.world.level.block.state.BlockState cur = level.getBlockState(pos);
+                if (cur.equals(info.state())) {
+                    markSpecificBlockPlaced(i);
+                    i--;
+                    continue;
+                }
+                hasUnplacedInPhase = true;
+                if (isCreative || hasAvailableItemFor(info)) {
+                    return i;
+                }
             }
-            BlockPos pos = origin.offset(info.pos());
-            net.minecraft.world.level.block.state.BlockState cur = level.getBlockState(pos);
-            if (cur.equals(info.state())) {
-                markSpecificBlockPlaced(i);
-                i--;
-                continue;
+            if (hasUnplacedInPhase) {
+                // Finish all non-water blocks before placing water/finishing blocks
+                return -1;
             }
-            return i;
         }
 
         return -1;

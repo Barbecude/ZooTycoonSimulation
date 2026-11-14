@@ -767,6 +767,7 @@ public class ZooTycoonClient implements ClientModInitializer {
             }
 
             net.zootycoon.client.camera.StaffPeekCameraManager.tick(client);
+            net.zootycoon.client.camera.ZooVehicleCameraManager.tick(client);
 
             // Client-side Spyglass & Field Guide long-range animal registration
             if (client.player != null && client.level != null) {

@@ -123,10 +123,30 @@ public class ZooTycoonMod implements ModInitializer {
         // 5b-2. Initialize Mob Bag (karung khusus hewan kecil)
         net.zootycoon.item.MobBagHandler.initServerEvents();
 
-        // 5c. Spyglass/Field Guide right-click animal registration, watering/brushing & direct player feeding
+        // 5c. Spyglass/Field Guide right-click animal registration, watering/brushing, sick/cure tools & direct player feeding
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            net.minecraft.world.item.ItemStack held = player.getItemInHand(hand);
+            if (hand == net.minecraft.world.InteractionHand.MAIN_HAND
+                    && entity instanceof net.minecraft.world.entity.LivingEntity targetLiving
+                    && (held.is(ZooItems.ANIMAL_SICK_TOOL) || held.is(ZooItems.ANIMAL_CURE_TOOL))
+                    && net.zootycoon.animal.ZooAnimalHungerManager.isZooAnimalCandidate(targetLiving)) {
+                if (!world.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                    net.minecraft.world.entity.LivingEntity rootAnimal = net.zootycoon.animal.ZooAnimalHungerManager.resolveRootAnimalEntity(targetLiving);
+                    boolean makeSick = held.is(ZooItems.ANIMAL_SICK_TOOL);
+                    net.zootycoon.animal.ZooAnimalHungerManager.setSick(rootAnimal, makeSick);
+                    if (world instanceof net.minecraft.server.level.ServerLevel sl) {
+                        var particle = makeSick
+                                ? net.minecraft.core.particles.ParticleTypes.ANGRY_VILLAGER
+                                : net.minecraft.core.particles.ParticleTypes.HEART;
+                        sl.sendParticles(particle, rootAnimal.getX(), rootAnimal.getY() + rootAnimal.getBbHeight() * 0.75, rootAnimal.getZ(), 8, 0.35, 0.3, 0.35, 0.02);
+                    }
+                    String msgKey = makeSick ? "zootycoon.animal.made_sick" : "zootycoon.animal.cured_sick";
+                    sp.displayClientMessage(net.minecraft.network.chat.Component.translatable(msgKey, rootAnimal.getName().getString()), true);
+                    ZooNetworkPayloads.sendAnimalSync(sp);
+                }
+                return net.minecraft.world.InteractionResult.sidedSuccess(world.isClientSide());
+            }
             if (!world.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp && entity instanceof net.minecraft.world.entity.LivingEntity living) {
-                net.minecraft.world.item.ItemStack held = player.getItemInHand(hand);
                 if (net.zootycoon.animal.ZooAnimalHungerManager.isScanningItem(held)) {
                     // Do not swing arm or cancel item use; allow normal scoping/zooming
                     return net.minecraft.world.InteractionResult.PASS;

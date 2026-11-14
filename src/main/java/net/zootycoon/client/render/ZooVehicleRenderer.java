@@ -26,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ZooVehicleRenderer extends EntityRenderer<ZooVehicleEntity> {
 
     private static final Map<Integer, ItemStack> MODEL_STACK_CACHE = new ConcurrentHashMap<>();
+    private static ItemStack truk2BodyStack;
 
     public ZooVehicleRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -38,6 +39,16 @@ public class ZooVehicleRenderer extends EntityRenderer<ZooVehicleEntity> {
             stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(cmd));
             return stack;
         });
+    }
+
+    private static ItemStack getBodyModelStack(ZooVehicleEntity.VehicleSpec spec) {
+        if (spec.bodyCmd() == 10060) {
+            if (truk2BodyStack == null) {
+                truk2BodyStack = new ItemStack(net.zootycoon.item.ZooItems.TRUK_2_BODY_MODEL);
+            }
+            return truk2BodyStack;
+        }
+        return getModelStack(spec.bodyCmd());
     }
 
     @Override
@@ -63,7 +74,7 @@ public class ZooVehicleRenderer extends EntityRenderer<ZooVehicleEntity> {
             poseStack.scale(bScale, bScale, bScale);
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
             itemRenderer.renderStatic(
-                    getModelStack(spec.bodyCmd()),
+                    getBodyModelStack(spec),
                     ItemDisplayContext.NONE,
                     packedLight,
                     OverlayTexture.NO_OVERLAY,

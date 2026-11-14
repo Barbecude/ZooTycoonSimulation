@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FlowerBlock;
 import net.minecraft.world.level.block.FungusBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.MushroomBlock;
 import net.minecraft.world.level.block.NetherSproutsBlock;
 import net.minecraft.world.level.block.PinkPetalsBlock;
@@ -26,6 +27,7 @@ import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.TallFlowerBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.zootycoon.ZooTycoonMod;
@@ -122,13 +124,38 @@ public class SchematicScanner {
             materialCounts.put(Items.BONE_MEAL, capBoneMealRequirement(rawBoneMeal, signature));
         }
 
-        // Sort bottom-up: lowest Y first, then X and Z
-        blocks.sort(Comparator.comparingInt((StructureTemplate.StructureBlockInfo b) -> b.pos().getY())
+        sortBlocksForConstruction(blocks);
+
+        return new ScanResult(materialCounts, blocks, blocks.size());
+    }
+
+    /**
+     * Sorts scanned blocks so normal blocks come first, liquid/water blocks are finishing,
+     * and water-dependent aquatic blocks follow water; each phase is sorted bottom-up (Y -> X -> Z).
+     */
+    public static void sortBlocksForConstruction(List<StructureTemplate.StructureBlockInfo> blocks) {
+        blocks.sort(Comparator.comparingInt((StructureTemplate.StructureBlockInfo b) -> getPlacementPhase(b.state()))
+                .thenComparingInt(b -> b.pos().getY())
                 .thenComparingInt(b -> b.pos().getX())
                 .thenComparingInt(b -> b.pos().getZ())
         );
+    }
 
-        return new ScanResult(materialCounts, blocks, blocks.size());
+    /**
+     * Placement phase for builder construction order:
+     * 0 = normal non-liquid blocks, 1 = water/liquid blocks (finishing), 2 = aquatic non-liquid blocks requiring water.
+     */
+    public static int getPlacementPhase(BlockState state) {
+        if (state == null) {
+            return 0;
+        }
+        if (state.is(Blocks.WATER) || state.getBlock() instanceof LiquidBlock) {
+            return 1;
+        }
+        if (!state.getFluidState().isEmpty() && !state.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            return 2;
+        }
+        return 0;
     }
 
     private static final TagKey<Block> C_FLOWERS = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("c", "flowers"));

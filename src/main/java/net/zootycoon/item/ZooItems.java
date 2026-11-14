@@ -103,6 +103,44 @@ public class ZooItems {
             new Item.Properties()
     );
 
+    public static final ResourceKey<Item> ANIMAL_SICK_TOOL_KEY = ResourceKey.create(
+            Registries.ITEM,
+            ZooTycoonMod.id("animal_sick_tool")
+    );
+
+    public static final Item ANIMAL_SICK_TOOL = new AnimalStatusToolItem(
+            new Item.Properties(),
+            "item.zootycoon.animal_sick_tool.desc"
+    );
+
+    public static final ResourceKey<Item> ANIMAL_CURE_TOOL_KEY = ResourceKey.create(
+            Registries.ITEM,
+            ZooTycoonMod.id("animal_cure_tool")
+    );
+
+    public static final Item ANIMAL_CURE_TOOL = new AnimalStatusToolItem(
+            new Item.Properties(),
+            "item.zootycoon.animal_cure_tool.desc"
+    );
+
+    public static final ResourceKey<Item> TRUK_2_SPAWN_EGG_KEY = ResourceKey.create(
+            Registries.ITEM,
+            ZooTycoonMod.id("truk_2_spawn_egg")
+    );
+
+    public static final Item TRUK_2_SPAWN_EGG = new Item(
+            new Item.Properties()
+    );
+
+    public static final ResourceKey<Item> TRUK_2_BODY_MODEL_KEY = ResourceKey.create(
+            Registries.ITEM,
+            ZooTycoonMod.id("truk_2_body_model")
+    );
+
+    public static final Item TRUK_2_BODY_MODEL = new Item(
+            new Item.Properties()
+    );
+
     public static final ResourceKey<Item> BUILDER_NOTE_KEY = ResourceKey.create(
             Registries.ITEM,
             ZooTycoonMod.id("builder_note")
@@ -368,7 +406,7 @@ public class ZooItems {
         list.add(makeVehicleSpawnEgg("phys_veh.vanna", "Vanna", 20007, "phys_veh.vanna"));
         // 8. Truk 1 & Truk 2
         list.add(makeVehicleSpawnEgg("phys_veh.zil-130", "Truk 1", 20008, "phys_veh.zil-130"));
-        list.add(makeVehicleSpawnEgg("phys_veh.zil-130_black", "Truk 2", 20020, "phys_veh.zil-130_black"));
+        list.add(new ItemStack(TRUK_2_SPAWN_EGG));
         // 9. Armored Truck 4x4 (Black)
         list.add(makeVehicleSpawnEgg("phys_veh.armored_truck_4x4", "Armored Truck 4x4 (Black)", 20009, "phys_veh.armored_truck_4x4", "black"));
         // 10. Armored Truck 4x4 (Gray-Red)
@@ -493,6 +531,10 @@ public class ZooItems {
         Registry.register(BuiltInRegistries.ITEM, MAGNIFYING_GLASS_KEY, MAGNIFYING_GLASS);
         Registry.register(BuiltInRegistries.ITEM, BROOM_KEY, BROOM);
         Registry.register(BuiltInRegistries.ITEM, ZOOKEEPER_GENDER_TOOL_KEY, ZOOKEEPER_GENDER_TOOL);
+        Registry.register(BuiltInRegistries.ITEM, ANIMAL_SICK_TOOL_KEY, ANIMAL_SICK_TOOL);
+        Registry.register(BuiltInRegistries.ITEM, ANIMAL_CURE_TOOL_KEY, ANIMAL_CURE_TOOL);
+        Registry.register(BuiltInRegistries.ITEM, TRUK_2_SPAWN_EGG_KEY, TRUK_2_SPAWN_EGG);
+        Registry.register(BuiltInRegistries.ITEM, TRUK_2_BODY_MODEL_KEY, TRUK_2_BODY_MODEL);
         Registry.register(BuiltInRegistries.ITEM, BUILDER_NOTE_KEY, BUILDER_NOTE);
         Registry.register(BuiltInRegistries.ITEM, INSPECTION_LETTER_KEY, INSPECTION_LETTER);
         Registry.register(BuiltInRegistries.ITEM, LICENSE_BANNER_TIER_1_KEY, LICENSE_BANNER_TIER_1);
@@ -573,6 +615,8 @@ public class ZooItems {
             entries.accept(MAGNIFYING_GLASS);
             entries.accept(BROOM);
             entries.accept(ZOOKEEPER_GENDER_TOOL);
+            entries.accept(ANIMAL_SICK_TOOL);
+            entries.accept(ANIMAL_CURE_TOOL);
             entries.accept(BUILDER_NOTE);
             entries.accept(INSPECTION_LETTER);
             entries.accept(LICENSE_BANNER_TIER_1);

@@ -367,7 +367,13 @@ public class ZooVehicleEntity extends Entity {
     }
 
     public static String resolveVehicleTypeFromEgg(ItemStack stack) {
-        if (stack.isEmpty() || !stack.is(Items.DOLPHIN_SPAWN_EGG)) {
+        if (stack.isEmpty()) {
+            return null;
+        }
+        if (stack.is(net.zootycoon.item.ZooItems.TRUK_2_SPAWN_EGG)) {
+            return "zil-130_black";
+        }
+        if (!stack.is(Items.DOLPHIN_SPAWN_EGG)) {
             return null;
         }
         CustomModelData cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
@@ -413,6 +419,10 @@ public class ZooVehicleEntity extends Entity {
 
     private float currentSpeed = 0.0f;
     private float localSteerAngle = 0.0f;
+
+    public float getForwardSpeed() {
+        return this.isControlledByLocalInstance() ? this.currentSpeed : this.entityData.get(DATA_SPEED);
+    }
     private float localWheelSpin = 0.0f;
     private boolean localBraking = false;
     private boolean hadDriver = false;
