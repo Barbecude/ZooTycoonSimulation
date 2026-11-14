@@ -1,7 +1,0 @@
-{
-    "function": "minecraft:set_enchantments",
-    "add": false,
-    "enchantments": {
-        "physical_vehicles:immunity": 1
-    }
-}

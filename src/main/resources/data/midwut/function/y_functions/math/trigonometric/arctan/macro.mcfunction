@@ -1,1 +1,0 @@
-$return run data get storage midwut:trigonometry arctan[$(in)]

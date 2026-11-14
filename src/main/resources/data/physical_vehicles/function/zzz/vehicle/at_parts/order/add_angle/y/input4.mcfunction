@@ -1,2 +1,0 @@
-function physical_vehicles:zzz/vehicle/at_parts/order/add_angle/y/input4_p
-function physical_vehicles:zzz/vehicle/at_parts/order/add_angle/y/input4_n

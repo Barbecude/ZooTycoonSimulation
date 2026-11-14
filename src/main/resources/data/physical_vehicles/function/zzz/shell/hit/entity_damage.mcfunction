@@ -1,1 +1,0 @@
-$damage @s $(damage) physical_vehicles:shell
