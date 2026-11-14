@@ -40,7 +40,7 @@ public class VisitorDialogScreen extends EasyNpcDialogScreen {
                 ZooTranslations.component("zootycoon.dialog.visitor.title", variant),
                 Component.literal(ZooTranslations.get("zootycoon.dialog.visitor.title", variant) + (isChild ? ZooTranslations.get("zootycoon.dialog.visitor.child_suffix") : "")),
                 ZooTranslations.component("zootycoon.dialog.visitor.role"),
-                resolveVisitorSpeech(moodName, complaintName, feedbackText),
+                resolveVisitorSpeech(moodName, complaintName, feedbackText, entityId),
                 resolveVisitorEntity(entityId, visitorUuid, variant, isChild)
         );
         this.entityId = entityId;
@@ -52,7 +52,7 @@ public class VisitorDialogScreen extends EasyNpcDialogScreen {
         this.feedbackText = feedbackText != null ? feedbackText : "";
     }
 
-    private static Component resolveVisitorSpeech(String moodName, String complaintName, String feedbackText) {
+    private static Component resolveVisitorSpeech(String moodName, String complaintName, String feedbackText, int entityId) {
         if (feedbackText != null && !feedbackText.isBlank()) {
             return Component.literal(feedbackText);
         }
@@ -62,27 +62,30 @@ public class VisitorDialogScreen extends EasyNpcDialogScreen {
                 return ZooTranslations.component(key);
             }
         }
-        return getVisitorDialogue(moodName);
+        return getVisitorDialogue(moodName, entityId);
     }
 
-    private static Component getVisitorDialogue(String moodName) {
-        if ("TOILET".equalsIgnoreCase(moodName)) {
-            return ZooTranslations.component("zootycoon.dialog.visitor.speech.toilet");
-        } else if ("HUNGRY".equalsIgnoreCase(moodName)) {
-            return ZooTranslations.component("zootycoon.dialog.visitor.speech.hungry");
-        } else if ("THIRSTY".equalsIgnoreCase(moodName)) {
-            return ZooTranslations.component("zootycoon.dialog.visitor.speech.thirsty");
-        } else if ("AMAZED".equalsIgnoreCase(moodName)) {
-            return ZooTranslations.component("zootycoon.dialog.visitor.speech.amazed");
-        } else if ("ADORED".equalsIgnoreCase(moodName)) {
-            return ZooTranslations.component("zootycoon.dialog.visitor.speech.adored");
-        } else if ("SCARED".equalsIgnoreCase(moodName)) {
-            return ZooTranslations.component("zootycoon.dialog.visitor.speech.scared");
-        } else if ("CRYING".equalsIgnoreCase(moodName)) {
-            return ZooTranslations.component("zootycoon.dialog.visitor.speech.crying");
-        } else {
-            return ZooTranslations.component("zootycoon.dialog.visitor.speech.neutral");
+    private static Component getVisitorDialogue(String moodName, int entityId) {
+        String suffix = switch (moodName != null ? moodName.toUpperCase(java.util.Locale.ROOT) : "NEUTRAL") {
+            case "TOILET" -> "toilet";
+            case "HUNGRY" -> "hungry";
+            case "THIRSTY" -> "thirsty";
+            case "AMAZED" -> "amazed";
+            case "ADORED" -> "adored";
+            case "SCARED" -> "scared";
+            case "CRYING" -> "crying";
+            default -> "neutral";
+        };
+        String baseKey = "zootycoon.dialog.visitor.speech." + suffix;
+        int count = 0;
+        while (ZooTranslations.has(baseKey + "." + (count + 1))) {
+            count++;
         }
+        if (count > 0) {
+            int pick = Math.floorMod(entityId, count) + 1;
+            return ZooTranslations.component(baseKey + "." + pick);
+        }
+        return ZooTranslations.component(baseKey);
     }
 
     private static LivingEntity resolveVisitorEntity(int entityId, UUID uuid, int variant, boolean isChild) {

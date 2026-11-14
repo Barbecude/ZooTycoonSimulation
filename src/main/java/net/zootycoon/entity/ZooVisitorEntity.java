@@ -257,6 +257,8 @@ public class ZooVisitorEntity extends PathfinderMob {
     private BlockPos escapeTarget = null;
     private int escapeTicks = 0;
     private VisitorComplaint currentComplaint = VisitorComplaint.NONE;
+    private String complaintContextRole = "";
+    private int complaintVariant = -1;
     private boolean hasSatDown = false;
     private boolean encounteredOutOfStock = false;
     private boolean experiencedLongQueue = false;
@@ -430,6 +432,12 @@ public class ZooVisitorEntity extends PathfinderMob {
     public void triggerComplaint(VisitorComplaint complaint) {
         if (complaint == null || complaint == VisitorComplaint.NONE) return;
         this.currentComplaint = complaint;
+        if (complaint != VisitorComplaint.RUDE_CASHIER && complaint != VisitorComplaint.OUT_OF_STOCK) {
+            this.complaintContextRole = "";
+        }
+        if (this.complaintVariant < 0) {
+            this.complaintVariant = this.random.nextInt(1000);
+        }
         if (this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
             UUID ownerUuid = net.zootycoon.claim.ZooClaimManager.get(sl).getOwnerAtOrNearest(this.blockPosition());
             if (ownerUuid != null) {
@@ -445,6 +453,8 @@ public class ZooVisitorEntity extends PathfinderMob {
 
     public void resolveComplaint() {
         this.currentComplaint = VisitorComplaint.NONE;
+        this.complaintContextRole = "";
+        this.complaintVariant = -1;
         setMood(VisitorMood.NEUTRAL);
     }
 
@@ -636,6 +646,16 @@ public class ZooVisitorEntity extends PathfinderMob {
                 ZooCashierEntity.class,
                 this.getFullZooSearchBox(),
                 c -> c.isAlive() && role.equalsIgnoreCase(c.getCashierRole()) && !c.isOutOfStock()
+        );
+        return !cashiers.isEmpty();
+    }
+
+    public boolean hasStallOfRole(String role) {
+        if (this.level().isClientSide()) return false;
+        List<ZooCashierEntity> cashiers = this.level().getEntitiesOfClass(
+                ZooCashierEntity.class,
+                this.getFullZooSearchBox(),
+                c -> c.isAlive() && role.equalsIgnoreCase(c.getCashierRole())
         );
         return !cashiers.isEmpty();
     }
@@ -909,10 +929,15 @@ public class ZooVisitorEntity extends PathfinderMob {
         }
 
         if (this.currentComplaint != VisitorComplaint.NONE) {
-            if (isHeadingToDestination()) {
-                if ("TOILET".equals(this.currentDestinationType)) {
-                    setMood(VisitorMood.TOILET);
-                } else if ("CASHIER".equals(this.currentDestinationType)) {
+            if ("TOILET".equals(this.currentDestinationType)) {
+                setMood(VisitorMood.TOILET);
+                return;
+            }
+            boolean keepAngryComplaintMood = this.currentComplaint == VisitorComplaint.RUDE_CASHIER
+                    || this.currentComplaint == VisitorComplaint.OUT_OF_STOCK
+                    || this.currentComplaint == VisitorComplaint.SICK_ANIMALS;
+            if (!keepAngryComplaintMood && isHeadingToDestination()) {
+                if ("CASHIER".equals(this.currentDestinationType)) {
                     if (canDrink() && getThirst() >= 40) {
                         setMood(VisitorMood.THIRSTY);
                     } else if (canEat() && getHunger() >= 40) {
@@ -989,13 +1014,21 @@ public class ZooVisitorEntity extends PathfinderMob {
         if (!isProcessingFoodOrDrink && this.currentComplaint == VisitorComplaint.NONE) {
             if (canDrink() && getThirst() >= 50 && stayTime > 400 && drinkCount == 0) {
                 if (!hasAvailableStall("DRINK")) {
-                    triggerComplaint(VisitorComplaint.THIRSTY);
+                    if (hasStallOfRole("DRINK")) {
+                        triggerOutOfStockComplaint("DRINK");
+                    } else {
+                        triggerComplaint(VisitorComplaint.THIRSTY);
+                    }
                     return;
                 }
             }
             if (canEat() && getHunger() >= 50 && stayTime > 400 && foodCount == 0) {
                 if (!hasAvailableStall("BURGER")) {
-                    triggerComplaint(VisitorComplaint.HUNGRY);
+                    if (hasStallOfRole("BURGER")) {
+                        triggerOutOfStockComplaint("BURGER");
+                    } else {
+                        triggerComplaint(VisitorComplaint.HUNGRY);
+                    }
                     return;
                 }
             }
@@ -1378,7 +1411,7 @@ public class ZooVisitorEntity extends PathfinderMob {
                     needsToilet(),
                     hasTrash(),
                     this.currentComplaint.name(),
-                    this.currentComplaint.getFeedback()
+                    this.getContextualFeedback()
             ));
             this.playSound(SoundEvents.VILLAGER_YES, 1.0F, 1.0F);
             return InteractionResult.SUCCESS;
@@ -1412,6 +1445,8 @@ public class ZooVisitorEntity extends PathfinderMob {
         tag.putBoolean("HasRewardedRating", hasRewardedRating);
         tag.putBoolean("HasLeftReview", hasLeftReview);
         tag.putString("Complaint", currentComplaint.name());
+        tag.putString("ComplaintRole", complaintContextRole != null ? complaintContextRole : "");
+        tag.putInt("ComplaintVariant", complaintVariant);
         tag.putBoolean("HasSatDown", hasSatDown);
         tag.putBoolean("EncounteredOutOfStock", encounteredOutOfStock);
         tag.putBoolean("ExperiencedLongQueue", experiencedLongQueue);
@@ -1457,6 +1492,8 @@ public class ZooVisitorEntity extends PathfinderMob {
                 this.currentComplaint = VisitorComplaint.valueOf(tag.getString("Complaint"));
             } catch (Exception ignored) {}
         }
+        this.complaintContextRole = tag.contains("ComplaintRole") ? tag.getString("ComplaintRole") : "";
+        this.complaintVariant = tag.contains("ComplaintVariant") ? tag.getInt("ComplaintVariant") : -1;
         this.hasSatDown = tag.getBoolean("HasSatDown");
         this.encounteredOutOfStock = tag.getBoolean("EncounteredOutOfStock");
         this.experiencedLongQueue = tag.getBoolean("ExperiencedLongQueue");
@@ -1557,7 +1594,13 @@ public class ZooVisitorEntity extends PathfinderMob {
     }
 
     public void onServedByUnderpaidCashier(net.minecraft.server.level.ServerLevel sLevel, UUID ownerUuid) {
+        onServedByUnderpaidCashier(sLevel, ownerUuid, "");
+    }
+
+    public void onServedByUnderpaidCashier(net.minecraft.server.level.ServerLevel sLevel, UUID ownerUuid, String cashierRole) {
         this.currentComplaint = VisitorComplaint.RUDE_CASHIER;
+        this.complaintContextRole = cashierRole != null ? cashierRole.toUpperCase(java.util.Locale.ROOT) : "";
+        this.complaintVariant = this.random.nextInt(1000);
         setMood(VisitorMood.ANGRY);
         if (ownerUuid != null) {
             recordComplaint(ownerUuid, VisitorComplaint.RUDE_CASHIER.name());
@@ -1565,6 +1608,46 @@ public class ZooVisitorEntity extends PathfinderMob {
         sLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.ANGRY_VILLAGER,
                 this.getX(), this.getY() + 1.4D, this.getZ(), 4, 0.2, 0.2, 0.2, 0.02);
         this.playSound(SoundEvents.VILLAGER_NO, 0.7F, 0.9F);
+    }
+
+    public void triggerOutOfStockComplaint(String cashierRole) {
+        this.encounteredOutOfStock = true;
+        this.complaintContextRole = cashierRole != null ? cashierRole.toUpperCase(java.util.Locale.ROOT) : "";
+        this.complaintVariant = this.random.nextInt(1000);
+        triggerComplaint(VisitorComplaint.OUT_OF_STOCK);
+    }
+
+    public String getContextualFeedback() {
+        if (this.currentComplaint == null || this.currentComplaint == VisitorComplaint.NONE) {
+            return "";
+        }
+        int seed = this.complaintVariant >= 0 ? this.complaintVariant : Math.abs(this.getUUID().hashCode());
+        if (this.currentComplaint == VisitorComplaint.RUDE_CASHIER) {
+            return switch (this.complaintContextRole) {
+                case "TICKET" -> resolveFeedbackVariant("zootycoon.dialog.visitor.feedback.rude_cashier.ticket", 4, seed, this.currentComplaint.getFeedback());
+                case "DRINK" -> resolveFeedbackVariant("zootycoon.dialog.visitor.feedback.rude_cashier.drink", 4, seed, this.currentComplaint.getFeedback());
+                case "BURGER" -> resolveFeedbackVariant("zootycoon.dialog.visitor.feedback.rude_cashier.burger", 4, seed, this.currentComplaint.getFeedback());
+                default -> resolveFeedbackVariant("zootycoon.dialog.visitor.feedback.rude_cashier.generic", 7, seed, this.currentComplaint.getFeedback());
+            };
+        }
+        if (this.currentComplaint == VisitorComplaint.OUT_OF_STOCK) {
+            return switch (this.complaintContextRole) {
+                case "DRINK" -> resolveFeedbackVariant("zootycoon.dialog.visitor.feedback.out_of_stock.drink", 3, seed, this.currentComplaint.getFeedback());
+                case "BURGER" -> resolveFeedbackVariant("zootycoon.dialog.visitor.feedback.out_of_stock.burger", 3, seed, this.currentComplaint.getFeedback());
+                default -> this.currentComplaint.getFeedback();
+            };
+        }
+        return this.currentComplaint.getFeedback();
+    }
+
+    private static String resolveFeedbackVariant(String baseKey, int count, int seed, String fallback) {
+        if (count <= 0) return fallback;
+        int idx = Math.floorMod(seed, count) + 1;
+        String key = baseKey + "." + idx;
+        if (net.zootycoon.util.ZooTranslations.has(key)) {
+            return net.zootycoon.util.ZooTranslations.get(key);
+        }
+        return fallback;
     }
 
     public void onTransactionComplete(BlockPos cashierPos, String role, net.minecraft.world.item.ItemStack purchasedItem, boolean isDrink) {
@@ -1989,7 +2072,8 @@ public class ZooVisitorEntity extends PathfinderMob {
                     || visitor.getHunger() >= 35
                     || visitor.getThirst() >= 25
                     || visitor.currentComplaint == VisitorComplaint.HUNGRY
-                    || visitor.currentComplaint == VisitorComplaint.THIRSTY;
+                    || visitor.currentComplaint == VisitorComplaint.THIRSTY
+                    || visitor.currentComplaint == VisitorComplaint.OUT_OF_STOCK;
             boolean hasTicketOrInsideZoo = visitor.getTags().contains("ticket_purchased");
             if (!hasTicketOrInsideZoo && visitor.level() instanceof net.minecraft.server.level.ServerLevel sLevel) {
                 hasTicketOrInsideZoo = net.zootycoon.claim.ZooClaimManager.get(sLevel).isInsideAnyClaim(visitor.blockPosition());
@@ -1998,8 +2082,8 @@ public class ZooVisitorEntity extends PathfinderMob {
                 return null;
             }
 
-            boolean wantsDrink = (visitor.canDrink() || visitor.getThirst() >= 40) && (visitor.getThirst() >= 25 || visitor.getMood() == VisitorMood.THIRSTY || visitor.currentComplaint == VisitorComplaint.THIRSTY);
-            boolean wantsBurger = (visitor.canEat() || visitor.getHunger() >= 45) && (visitor.getHunger() >= 35 || visitor.getMood() == VisitorMood.HUNGRY || visitor.currentComplaint == VisitorComplaint.HUNGRY);
+            boolean wantsDrink = (visitor.canDrink() || visitor.getThirst() >= 40) && (visitor.getThirst() >= 25 || visitor.getMood() == VisitorMood.THIRSTY || visitor.currentComplaint == VisitorComplaint.THIRSTY || (visitor.canDrink() && visitor.currentComplaint == VisitorComplaint.OUT_OF_STOCK));
+            boolean wantsBurger = (visitor.canEat() || visitor.getHunger() >= 45) && (visitor.getHunger() >= 35 || visitor.getMood() == VisitorMood.HUNGRY || visitor.currentComplaint == VisitorComplaint.HUNGRY || (visitor.canEat() && visitor.currentComplaint == VisitorComplaint.OUT_OF_STOCK));
 
             if (wantsDrink && wantsBurger) {
                 return visitor.getThirst() >= visitor.getHunger() ? "DRINK" : "BURGER";
@@ -2051,7 +2135,13 @@ public class ZooVisitorEntity extends PathfinderMob {
         @Override
         public boolean canContinueToUse() {
             if (visitor.isTimeToLeave()) return false;
-            if (targetCashier == null || !targetCashier.isAlive() || targetCashier.isOutOfStock()) {
+            if (targetCashier == null || !targetCashier.isAlive()) {
+                return false;
+            }
+            if (targetCashier.isOutOfStock()) {
+                if (targetRole != null && !visitor.hasAvailableStall(targetRole)) {
+                    visitor.triggerOutOfStockComplaint(targetRole);
+                }
                 return false;
             }
             if (visitor.isFomoTarget() && visitor.fomoCashier == targetCashier) {

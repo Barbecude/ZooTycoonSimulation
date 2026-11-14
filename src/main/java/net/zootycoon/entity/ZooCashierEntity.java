@@ -557,7 +557,7 @@ public class ZooCashierEntity extends PathfinderMob {
         if (customer == null) return;
         int delayTier = net.zootycoon.economy.ZooStaffManager.get(sLevel).getStaffDelayTier(this.getUUID());
         if (delayTier >= 2 && sLevel.random.nextFloat() < 0.45F) {
-            customer.onServedByUnderpaidCashier(sLevel, this.ownerUuid);
+            customer.onServedByUnderpaidCashier(sLevel, this.ownerUuid, this.getCashierRole());
         }
     }
 
