@@ -229,10 +229,29 @@ public class ZooVehicleEntity extends Entity {
                 new Vec3(0.38, 0.20, 1.25)
         ));
 
-        // 8. ZIL-130 (Large cargo flatbed truck)
+        // 8. Truk 1 (Large cargo flatbed truck - ZiL-130)
         registerSpec(new VehicleSpec(
                 "zil-130", 20008, 0.55f,
                 10025, 4.5f, new Vec3(0.0, 0.351, 0.0),
+                10026, 1.0f, new Vec3(0.527, 0.933, 1.176),
+                List.of(
+                        new WheelSpec(10027, 1.125f, new Vec3(1.019, 0.0, 2.038), true),
+                        new WheelSpec(10027, 1.125f, new Vec3(-1.019, 0.0, 2.038), true),
+                        new WheelSpec(10028, 1.125f, new Vec3(-1.089, 0.0, -2.038), false),
+                        new WheelSpec(10028, 1.125f, new Vec3(1.089, 0.0, -2.038), false)
+                ),
+                new Vec3(0.492, 0.33, 0.773),
+                true, 2,
+                new Vec3(0.0, 0.0, -3.70),
+                List.of(new Vec3(0.0, 1.15, -1.45), new Vec3(0.0, 1.15, -2.85)),
+                0.58f, 0.26f,
+                new Vec3(0.85, 0.50, 3.05)
+        ));
+
+        // 8b. Truk 2 (Black desaturated body variant)
+        registerSpec(new VehicleSpec(
+                "zil-130_black", 20020, 0.55f,
+                10060, 4.5f, new Vec3(0.0, 0.351, 0.0),
                 10026, 1.0f, new Vec3(0.527, 0.933, 1.176),
                 List.of(
                         new WheelSpec(10027, 1.125f, new Vec3(1.019, 0.0, 2.038), true),
@@ -719,6 +738,7 @@ public class ZooVehicleEntity extends Entity {
     private static boolean isHeavyTruck(String typeId) {
         return "tt-66052".equals(typeId)
                 || "zil-130".equals(typeId)
+                || "zil-130_black".equals(typeId)
                 || "hammer_monster".equals(typeId)
                 || "armored_truck_4x4_black".equals(typeId)
                 || "armored_truck_4x4_gray-red".equals(typeId);

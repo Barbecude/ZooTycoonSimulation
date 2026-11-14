@@ -114,6 +114,12 @@
         "custom_model_data": 20019
       },
       "model": "minecraft:item/barrier"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 20020
+      },
+      "model": "physical_vehicles:vehicle/zil-130_black/item"
     }
   ]
 }

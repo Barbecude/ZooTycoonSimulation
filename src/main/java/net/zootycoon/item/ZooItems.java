@@ -366,8 +366,9 @@ public class ZooItems {
         list.add(makeVehicleSpawnEgg("phys_veh.tt-66052", "NEFAZ-66052 Tanker Truck", 20006, "phys_veh.tt-66052"));
         // 7. Vanna
         list.add(makeVehicleSpawnEgg("phys_veh.vanna", "Vanna", 20007, "phys_veh.vanna"));
-        // 8. ZIL-130
-        list.add(makeVehicleSpawnEgg("phys_veh.zil-130", "ZIL-130", 20008, "phys_veh.zil-130"));
+        // 8. Truk 1 & Truk 2
+        list.add(makeVehicleSpawnEgg("phys_veh.zil-130", "Truk 1", 20008, "phys_veh.zil-130"));
+        list.add(makeVehicleSpawnEgg("phys_veh.zil-130_black", "Truk 2", 20020, "phys_veh.zil-130_black"));
         // 9. Armored Truck 4x4 (Black)
         list.add(makeVehicleSpawnEgg("phys_veh.armored_truck_4x4", "Armored Truck 4x4 (Black)", 20009, "phys_veh.armored_truck_4x4", "black"));
         // 10. Armored Truck 4x4 (Gray-Red)

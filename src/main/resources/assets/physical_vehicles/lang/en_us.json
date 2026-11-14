@@ -1,4 +1,4 @@
-﻿{
+{
   "phys_veh.datapack_name": "Physical Vehicles",
   "phys_veh.addons": "Addons:",
   "phys_veh.counts": "Number:",
@@ -109,7 +109,8 @@
   "phys_veh.vanna": "Bath",
   "phys_veh.zaz-968m": "Zaporozhets ZAZ-968M",
   "phys_veh.zaz-968a": "Zaporozhets ZAZ-968A",
-  "phys_veh.zil-130": "ZiL-130",
+  "phys_veh.zil-130": "Truck 1",
+  "phys_veh.zil-130_black": "Truck 2",
   "phys_veh.tt-66052": "NEFAZ-66052 Tanker Truck",
 
   "phys_veh.mini-buggy": "Mini Buggy",

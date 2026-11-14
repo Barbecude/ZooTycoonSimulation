@@ -357,6 +357,12 @@
         "custom_model_data": 10059
       },
       "model": "physical_vehicles:vehicle/zaz-968t/tint/road_wheel"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 10060
+      },
+      "model": "physical_vehicles:vehicle/zil-130_black/body"
     }
   ]
 }
