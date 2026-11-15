@@ -86,26 +86,26 @@ public class F26_TruckHardCrashSableRagdollTest {
         assertNotNull(ZooItems.TRUK_2_DAMAGED_BODY_MODEL);
 
         ClassLoader cl = F26_TruckHardCrashSableRagdollTest.class.getClassLoader();
-        assertNotNull(cl.getResource("assets/physical_vehicles/textures/vehicle/zil-130/body_damaged.png"));
-        assertNotNull(cl.getResource("assets/physical_vehicles/textures/vehicle/zil-130_black/body_damaged.png"));
-        assertNotNull(cl.getResource("assets/physical_vehicles/textures/vehicle/zil-130_black/cargo_damaged.png"));
+        assertNotNull(cl.getResource("assets/zootycoon/textures/vehicle/zil-130/body_damaged.png"));
+        assertNotNull(cl.getResource("assets/zootycoon/textures/vehicle/zil-130_black/body_damaged.png"));
+        assertNotNull(cl.getResource("assets/zootycoon/textures/vehicle/zil-130_black/cargo_damaged.png"));
         assertNotNull(cl.getResource("assets/zootycoon/models/item/truk_1_damaged_body_model.json"));
         assertNotNull(cl.getResource("assets/zootycoon/models/item/truk_2_damaged_body_model.json"));
 
-        try (InputStream in1 = cl.getResourceAsStream("assets/physical_vehicles/models/vehicle/zil-130/body_damaged.json");
-             InputStream in2 = cl.getResourceAsStream("assets/physical_vehicles/models/vehicle/zil-130_black/body_damaged.json")) {
+        try (InputStream in1 = cl.getResourceAsStream("assets/zootycoon/models/item/truk_1_damaged_body_model.json");
+             InputStream in2 = cl.getResourceAsStream("assets/zootycoon/models/item/truk_2_damaged_body_model.json")) {
             assertNotNull(in1);
             assertNotNull(in2);
             String json1 = new String(in1.readAllBytes(), StandardCharsets.UTF_8);
             String json2 = new String(in2.readAllBytes(), StandardCharsets.UTF_8);
 
             // Durable Truk 1 uses body_damaged for front nose but keeps clean cargo texture
-            assertTrue(json1.contains("physical_vehicles:vehicle/zil-130/body_damaged"));
-            assertTrue(json1.contains("\"physical_vehicles:vehicle/zil-130/cargo\""));
+            assertTrue(json1.contains("zootycoon:vehicle/zil-130/body_damaged"));
+            assertTrue(json1.contains("\"zootycoon:vehicle/zil-130/cargo\""));
 
             // Heavily damaged Truk 2 uses both body_damaged and cargo_damaged
-            assertTrue(json2.contains("physical_vehicles:vehicle/zil-130_black/body_damaged"));
-            assertTrue(json2.contains("physical_vehicles:vehicle/zil-130_black/cargo_damaged"));
+            assertTrue(json2.contains("zootycoon:vehicle/zil-130_black/body_damaged"));
+            assertTrue(json2.contains("zootycoon:vehicle/zil-130_black/cargo_damaged"));
         }
     }
 }

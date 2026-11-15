@@ -457,6 +457,8 @@ public class ZooVehicleEntity extends Entity {
     private int hardCrashCooldown = 0;
     private float prevTickSpeed = 0.0f;
     private float recentPeakSpeed = 0.0f;
+    private double prevServerX = Double.NaN;
+    private double prevServerZ = Double.NaN;
     private float prevCrashPitch = 0.0f;
     private float prevCrashRoll = 0.0f;
     private float prevCrashBounceY = 0.0f;
@@ -808,8 +810,34 @@ public class ZooVehicleEntity extends Entity {
             double vz = Math.cos(rad) * this.currentSpeed;
             double vy = this.isNoGravity() ? 0.0 : (this.onGround() ? -0.08 : Math.max(this.getDeltaMovement().y - 0.08, -1.2));
 
+            float preMoveSpeed = this.currentSpeed;
             this.setDeltaMovement(vx, vy, vz);
             this.move(MoverType.SELF, this.getDeltaMovement());
+
+            // Client-side hard crash detection for Truk 1 & Truk 2 (notifies server immediately via VehicleHardCrashPayload)
+            if (this.level().isClientSide() && this.isCrashableTruck() && this.hardCrashCooldown <= 0) {
+                float impactVel = Math.max(Math.abs(preMoveSpeed), Math.abs(this.prevTickSpeed));
+                Vec3 forwardDir = new Vec3(-Math.sin(rad), 0.0, Math.cos(rad));
+                if (impactVel >= 0.08f) {
+                    List<ZooVehicleEntity> hitTrucks = this.level().getEntitiesOfClass(
+                            ZooVehicleEntity.class,
+                            this.getBoundingBox().inflate(2.35, 1.0, 2.35),
+                            other -> other != this && other.isAlive() && other.isCrashableTruck()
+                    );
+                    if (!hitTrucks.isEmpty()) {
+                        ZooVehicleEntity targetTruck = hitTrucks.get(0);
+                        float crashSpd = Math.max(0.35f, impactVel);
+                        this.hardCrashCooldown = 40;
+                        this.currentSpeed = 0.0f;
+                        sendClientHardCrashPacket(this.getId(), targetTruck.getId(), crashSpd, (float) forwardDir.x, (float) forwardDir.z);
+                    } else if (this.horizontalCollision && impactVel >= 0.20f) {
+                        float crashSpd = Math.max(0.35f, impactVel);
+                        this.hardCrashCooldown = 40;
+                        this.currentSpeed = 0.0f;
+                        sendClientHardCrashPacket(this.getId(), -1, crashSpd, (float) forwardDir.x, (float) forwardDir.z);
+                    }
+                }
+            }
 
             if (this.horizontalCollision) {
                 this.currentSpeed *= 0.45f;
@@ -822,6 +850,11 @@ public class ZooVehicleEntity extends Entity {
 
         // Server-side visual sync + automatic animal trunk boarding
         if (!this.level().isClientSide()) {
+            double dx = Double.isNaN(this.prevServerX) ? 0.0 : (this.getX() - this.prevServerX);
+            double dz = Double.isNaN(this.prevServerZ) ? 0.0 : (this.getZ() - this.prevServerZ);
+            this.prevServerX = this.getX();
+            this.prevServerZ = this.getZ();
+
             if (driver != null) {
                 float sInput = driver.xxa;
                 float fInput = driver.zza;
@@ -836,10 +869,11 @@ public class ZooVehicleEntity extends Entity {
                 }
                 this.entityData.set(DATA_STEER_ANGLE, sAngle);
 
-                double dx = this.getX() - this.xo;
-                double dz = this.getZ() - this.zo;
                 double rad = Math.toRadians(this.getYRot());
                 float signedMove = (float) (dx * (-Math.sin(rad)) + dz * Math.cos(rad));
+                if (Math.abs(signedMove) < 0.01f && Math.abs(fInput) > 0.05f) {
+                    signedMove = fInput * 0.28f;
+                }
                 this.entityData.set(DATA_SPEED, signedMove);
                 float spin = (this.entityData.get(DATA_WHEEL_SPIN) + signedMove * 95.0f) % 360.0f;
                 this.entityData.set(DATA_WHEEL_SPIN, spin);
@@ -1156,7 +1190,7 @@ public class ZooVehicleEntity extends Entity {
         // 2. Detect hard collision with another truck (Truk 1 vs Truk 2) or obstacle
         float effectiveSpeed = Math.max(Math.abs(this.entityData.get(DATA_SPEED)), this.recentPeakSpeed);
         boolean throttleActive = driver != null && Math.abs(driver.zza) > 0.05f;
-        if (effectiveSpeed < 0.14f && !(throttleActive && effectiveSpeed >= 0.09f)) {
+        if (effectiveSpeed < 0.08f && !throttleActive) {
             return;
         }
 
@@ -1165,12 +1199,12 @@ public class ZooVehicleEntity extends Entity {
 
         List<ZooVehicleEntity> nearbyVehicles = this.level().getEntitiesOfClass(
                 ZooVehicleEntity.class,
-                this.getBoundingBox().inflate(0.85),
+                this.getBoundingBox().inflate(2.35, 1.0, 2.35),
                 other -> other != this && other.isAlive() && other.isCrashableTruck()
         );
 
         if (!nearbyVehicles.isEmpty()) {
-            float crashSpeed = Math.max(0.28f, effectiveSpeed);
+            float crashSpeed = Math.max(0.35f, effectiveSpeed);
             this.triggerHardCrash(forwardDir, crashSpeed);
             for (ZooVehicleEntity other : nearbyVehicles) {
                 Vec3 dirToOther = other.position().subtract(this.position());
@@ -1181,8 +1215,17 @@ public class ZooVehicleEntity extends Entity {
                 }
                 other.triggerHardCrash(dirToOther, crashSpeed);
             }
-        } else if (this.horizontalCollision && effectiveSpeed >= 0.28f) {
+        } else if (this.horizontalCollision && effectiveSpeed >= 0.22f) {
             this.triggerHardCrash(forwardDir, effectiveSpeed);
+        }
+    }
+
+    private static void sendClientHardCrashPacket(int vehicleId, int otherId, float speed, float dirX, float dirZ) {
+        try {
+            Class<?> clientNet = Class.forName("net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking");
+            java.lang.reflect.Method sendMethod = clientNet.getMethod("send", net.minecraft.network.protocol.common.custom.CustomPacketPayload.class);
+            sendMethod.invoke(null, new ZooNetworkPayloads.VehicleHardCrashPayload(vehicleId, otherId, speed, dirX, dirZ));
+        } catch (Throwable ignored) {
         }
     }
 
@@ -1196,11 +1239,21 @@ public class ZooVehicleEntity extends Entity {
         if (!isCrashableTruck() || this.hardCrashCooldown > 0) {
             return;
         }
-        this.hardCrashCooldown = 60;
+        this.hardCrashCooldown = 50;
         this.currentSpeed = 0.0f;
         this.recentPeakSpeed = 0.0f;
         this.entityData.set(DATA_SPEED, 0.0f);
         this.entityData.set(DATA_DAMAGED, true);
+
+        // Physically knock back & rotate Truk 2 so it skids crooked at the front upon impact
+        if (!this.level().isClientSide() && !this.isDurableTruck() && impactDir != null) {
+            this.setYRot(this.getYRot() + 24.0f);
+            this.teleportTo(
+                    this.getX() + impactDir.x * 0.55,
+                    this.getY() + 0.08,
+                    this.getZ() + impactDir.z * 0.55
+            );
+        }
 
         // 1. Eject cargo animals from trunk
         ejectCargoAnimalsOnCrash();

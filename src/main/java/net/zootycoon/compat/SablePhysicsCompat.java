@@ -19,12 +19,6 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Safe bridge to Sable (https://github.com/ryanhcode/sable) rigid-body physics for
  * Truk 1 (zil-130) and Truk 2 (zil-130_black) hard crash & engine ragdoll effects.
- *
- * Designed with 100% crash-isolation:
- * - Resolves Sable classes/methods dynamically so Mojang-to-Intermediary mapping differences never fail.
- * - Guards against SubLevelPhysicsSystem.IN_PHYSICS_STEP re-entrancy panics in native Rapier JNI.
- * - Sanitizes all vectors, quaternions, masses, and impulses against NaN/Infinity.
- * - Falls back seamlessly to a deterministic 3D rigid-body ragdoll solver when Sable is inactive or outside a sublevel step.
  */
 public final class SablePhysicsCompat {
 
@@ -57,7 +51,7 @@ public final class SablePhysicsCompat {
 
     private static final Map<UUID, CrashRagdollSession> ACTIVE_SESSIONS = new ConcurrentHashMap<>();
 
-    public static final int RAGDOLL_DURATION_TICKS = 60;
+    public static final int RAGDOLL_DURATION_TICKS = 70;
 
     public record RagdollPose(
             float pitchDeg,
@@ -94,25 +88,36 @@ public final class SablePhysicsCompat {
 
         Object sableSystem;
         Object sableBoxObject;
+        Object sableEngineBoxObject;
 
         CrashRagdollSession(UUID entityId, boolean durableTruck, float impactDirX, float impactDirZ, float impactSpeed) {
             this.entityId = entityId;
             this.durableTruck = durableTruck;
 
-            float clampedSpeed = Mth.clamp(Float.isFinite(impactSpeed) ? Math.abs(impactSpeed) : 0.35f, 0.20f, 1.20f);
-            float intensity = durableTruck ? 0.42f : 1.0f;
+            float clampedSpeed = Mth.clamp(Float.isFinite(impactSpeed) ? Math.abs(impactSpeed) : 0.40f, 0.25f, 1.25f);
+            float intensity = durableTruck ? 0.45f : 1.0f;
+            float rollSign = (Math.abs(impactDirX) > 0.05f) ? Math.signum(impactDirX) : 1.0f;
 
-            this.restingPitch = durableTruck ? 2.2f : 7.5f;
-            this.restingRoll = durableTruck ? -1.4f : (impactDirX >= 0.0f ? 11.5f : -11.5f);
-            this.restingBounceY = durableTruck ? -0.015f : -0.065f;
+            this.restingPitch = durableTruck ? 3.5f : 11.5f;
+            this.restingRoll = durableTruck ? -2.2f : (rollSign * 16.5f);
+            this.restingBounceY = durableTruck ? -0.02f : -0.10f;
 
-            this.pitchVel = (durableTruck ? -8.5f : -19.0f) * (0.7f + clampedSpeed) * intensity;
-            this.rollVel = (impactDirX >= 0.0f ? 1.0f : -1.0f) * (durableTruck ? 6.0f : 16.5f) * (0.7f + clampedSpeed);
-            this.bounceVel = (durableTruck ? 0.14f : 0.32f) * (0.7f + clampedSpeed);
+            // Immediate initial jolt so frame 1 of crash is visibly dramatic
+            this.pitch = durableTruck ? -7.5f : -18.0f;
+            this.roll = rollSign * (durableTruck ? 5.5f : 15.0f);
+            this.bounceY = durableTruck ? 0.18f : 0.42f;
 
-            this.enginePitchVel = this.pitchVel * 1.45f;
-            this.engineRollVel = -this.rollVel * 1.35f;
-            this.engineBounceVel = this.bounceVel * 1.25f;
+            this.pitchVel = (durableTruck ? -11.5f : -26.0f) * (0.75f + clampedSpeed) * intensity;
+            this.rollVel = rollSign * (durableTruck ? 8.5f : 22.5f) * (0.75f + clampedSpeed);
+            this.bounceVel = (durableTruck ? 0.22f : 0.48f) * (0.75f + clampedSpeed);
+
+            // Engine block ragdoll: pops upward out of the hood and tumbles in 3D with gravity & bounces
+            this.engineBounceY = durableTruck ? 0.22f : 0.55f;
+            this.engineBounceVel = (durableTruck ? 0.28f : 0.62f) * (0.8f + clampedSpeed);
+            this.enginePitch = durableTruck ? 18.0f : 42.0f;
+            this.engineRoll = -rollSign * (durableTruck ? 14.0f : 36.0f);
+            this.enginePitchVel = (durableTruck ? 24.0f : 58.0f) * (0.8f + clampedSpeed);
+            this.engineRollVel = -rollSign * (durableTruck ? 19.0f : 48.0f) * (0.8f + clampedSpeed);
         }
     }
 
@@ -196,9 +201,6 @@ public final class SablePhysicsCompat {
         }
     }
 
-    /**
-     * Starts a crash ragdoll session for Truk 1 (durableTruck = true) or Truk 2 (durableTruck = false).
-     */
     public static RagdollPose startCrashRagdoll(
             Level level,
             UUID entityId,
@@ -217,9 +219,9 @@ public final class SablePhysicsCompat {
             return RagdollPose.ZERO;
         }
 
-        double dirX = (impactDir != null && Double.isFinite(impactDir.x)) ? impactDir.x : 0.25;
+        double dirX = (impactDir != null && Double.isFinite(impactDir.x)) ? impactDir.x : 0.35;
         double dirZ = (impactDir != null && Double.isFinite(impactDir.z)) ? impactDir.z : 1.0;
-        float safeSpeed = Float.isFinite(impactSpeed) ? Mth.clamp(Math.abs(impactSpeed), 0.22f, 1.10f) : 0.35f;
+        float safeSpeed = Float.isFinite(impactSpeed) ? Mth.clamp(Math.abs(impactSpeed), 0.28f, 1.20f) : 0.45f;
 
         CrashRagdollSession session = new CrashRagdollSession(entityId, durableTruck, (float) dirX, (float) dirZ, safeSpeed);
 
@@ -244,27 +246,43 @@ public final class SablePhysicsCompat {
                     Object boxObj = boxConstructor.newInstance(initialPose, halfExtents, mass);
                     addObjectMethod.invoke(system, boxObj);
 
+                    // Second Sable BoxPhysicsObject specifically for the 3D Engine block ragdoll
+                    Vector3d engPosVec = new Vector3d(px, py + 1.1, pz);
+                    Object engInitialPose = pose3dConstructor.newInstance(engPosVec, new Quaterniond(rotQuat), scaleVec, new Vector3d(0.0, 0.25, 0.0));
+                    Object engBoxObj = boxConstructor.newInstance(engInitialPose, new Vector3d(0.45, 0.45, 0.55), 320.0);
+                    addObjectMethod.invoke(system, engBoxObj);
+
                     Object pipeline = getPipelineMethod.invoke(system);
                     if (pipeline != null && physicsPipelineBodyClass.isInstance(boxObj)) {
-                        double impulseScale = durableTruck ? 950.0 : 2100.0;
+                        double impulseScale = durableTruck ? 1100.0 : 2600.0;
                         Vector3d linearImpulse = new Vector3d(
                                 Mth.clamp(dirX, -1.0, 1.0) * impulseScale * safeSpeed,
-                                (durableTruck ? 420.0 : 980.0) * safeSpeed,
+                                (durableTruck ? 520.0 : 1280.0) * safeSpeed,
                                 Mth.clamp(dirZ, -1.0, 1.0) * impulseScale * safeSpeed
                         );
                         Vector3d angularImpulse = new Vector3d(
-                                (durableTruck ? -320.0 : -860.0) * safeSpeed,
-                                (dirX >= 0 ? 180.0 : -180.0) * safeSpeed,
-                                (dirX >= 0 ? 1.0 : -1.0) * (durableTruck ? 260.0 : 790.0) * safeSpeed
+                                (durableTruck ? -420.0 : -1120.0) * safeSpeed,
+                                (dirX >= 0 ? 240.0 : -240.0) * safeSpeed,
+                                (dirX >= 0 ? 1.0 : -1.0) * (durableTruck ? 360.0 : 980.0) * safeSpeed
                         );
                         applyImpulseMethod.invoke(pipeline, boxObj, linearImpulse, angularImpulse, true);
+
+                        if (physicsPipelineBodyClass.isInstance(engBoxObj)) {
+                            Vector3d engLinear = new Vector3d(
+                                    Mth.clamp(dirX, -1.0, 1.0) * 480.0 * safeSpeed,
+                                    (durableTruck ? 450.0 : 950.0) * safeSpeed,
+                                    Mth.clamp(dirZ, -1.0, 1.0) * 480.0 * safeSpeed
+                            );
+                            Vector3d engAngular = new Vector3d(520.0 * safeSpeed, -380.0 * safeSpeed, 610.0 * safeSpeed);
+                            applyImpulseMethod.invoke(pipeline, engBoxObj, engLinear, engAngular, true);
+                        }
                     }
 
                     session.sableSystem = system;
                     session.sableBoxObject = boxObj;
+                    session.sableEngineBoxObject = engBoxObj;
                 }
             } catch (Throwable t) {
-                // Never propagate Sable errors; deterministic 3D solver continues seamlessly.
                 safeRemoveFromSable(session);
             }
         }
@@ -273,9 +291,6 @@ public final class SablePhysicsCompat {
         return stepCrashRagdoll(entityId);
     }
 
-    /**
-     * Advances the active crash ragdoll session by 1 tick and returns the current sanitized 3D pose.
-     */
     public static RagdollPose stepCrashRagdoll(UUID entityId) {
         if (entityId == null || !ragdollEnabled) {
             return RagdollPose.ZERO;
@@ -287,34 +302,51 @@ public final class SablePhysicsCompat {
 
         session.ticksElapsed++;
 
-        // Step deterministic 3D spring-damper rigid body solver for chassis + engine hood
-        float springK = session.durableTruck ? 0.24f : 0.18f;
-        float damping = session.durableTruck ? 0.76f : 0.82f;
+        // 1. Step 3D rigid-body spring-damper solver for truck chassis
+        float springK = session.durableTruck ? 0.22f : 0.16f;
+        float damping = session.durableTruck ? 0.80f : 0.85f;
 
         float pitchForce = (session.restingPitch - session.pitch) * springK;
         float rollForce = (session.restingRoll - session.roll) * springK;
-        float bounceForce = (session.restingBounceY - session.bounceY) * 0.28f;
+        float bounceForce = (session.restingBounceY - session.bounceY) * 0.25f;
 
         session.pitchVel = (session.pitchVel + pitchForce) * damping;
         session.rollVel = (session.rollVel + rollForce) * damping;
-        session.bounceVel = (session.bounceVel + bounceForce) * 0.78f;
+        session.bounceVel = (session.bounceVel + bounceForce - 0.035f) * 0.82f;
 
         session.pitch += session.pitchVel;
         session.roll += session.rollVel;
         session.bounceY += session.bounceVel;
+        if (session.bounceY < session.restingBounceY) {
+            session.bounceY = session.restingBounceY;
+            if (session.bounceVel < -0.04f) {
+                session.bounceVel = -session.bounceVel * 0.58f;
+            } else {
+                session.bounceVel = 0.0f;
+            }
+        }
 
-        // Engine hood secondary ragdoll oscillation
-        float engineSpringK = 0.31f;
-        float engineDamping = 0.80f;
-        session.enginePitchVel = (session.enginePitchVel + (session.restingPitch * 1.25f - session.enginePitch) * engineSpringK) * engineDamping;
-        session.engineRollVel = (session.engineRollVel + (-session.restingRoll * 0.85f - session.engineRoll) * engineSpringK) * engineDamping;
-        session.engineBounceVel = (session.engineBounceVel - session.engineBounceY * 0.34f) * 0.76f;
-
+        // 2. Step ballistic multi-bounce 3D ragdoll for the Engine block
+        session.engineBounceVel -= 0.068f; // gravity
+        session.engineBounceY += session.engineBounceVel;
+        if (session.engineBounceY <= 0.0f) {
+            session.engineBounceY = 0.0f;
+            if (Math.abs(session.engineBounceVel) > 0.05f) {
+                session.engineBounceVel = -session.engineBounceVel * 0.62f;
+                session.enginePitchVel *= 0.78f;
+                session.engineRollVel = -session.engineRollVel * 0.75f;
+            } else {
+                session.engineBounceVel = 0.0f;
+                session.enginePitchVel *= 0.65f;
+                session.engineRollVel *= 0.65f;
+            }
+        }
         session.enginePitch += session.enginePitchVel;
         session.engineRoll += session.engineRollVel;
-        session.engineBounceY += session.engineBounceVel;
+        session.enginePitchVel *= 0.91f;
+        session.engineRollVel *= 0.91f;
 
-        // Blend with Sable BoxPhysicsObject orientation if active and safe
+        // 3. Blend with Sable BoxPhysicsObject orientation if active and safe
         if (session.sableBoxObject != null && session.sableSystem != null && !isInSablePhysicsStep()) {
             try {
                 updatePoseMethod.invoke(session.sableBoxObject);
@@ -328,8 +360,25 @@ public final class SablePhysicsCompat {
                         float sableRoll = (float) Math.toDegrees(euler.z);
                         if (Float.isFinite(sablePitch) && Float.isFinite(sableRoll)) {
                             float blend = Math.max(0.0f, 1.0f - (session.ticksElapsed / (float) RAGDOLL_DURATION_TICKS)) * 0.35f;
-                            session.pitch = Mth.lerp(blend, session.pitch, Mth.clamp(sablePitch, -28.0f, 28.0f));
-                            session.roll = Mth.lerp(blend, session.roll, Mth.clamp(sableRoll, -32.0f, 32.0f));
+                            session.pitch = Mth.lerp(blend, session.pitch, Mth.clamp(sablePitch, -32.0f, 32.0f));
+                            session.roll = Mth.lerp(blend, session.roll, Mth.clamp(sableRoll, -35.0f, 35.0f));
+                        }
+                    }
+                }
+                if (session.sableEngineBoxObject != null) {
+                    updatePoseMethod.invoke(session.sableEngineBoxObject);
+                    Object engPose = getPoseMethod.invoke(session.sableEngineBoxObject);
+                    if (engPose != null) {
+                        Quaterniond eq = (Quaterniond) poseOrientationMethod.invoke(engPose);
+                        if (eq != null && Double.isFinite(eq.x) && Double.isFinite(eq.y) && Double.isFinite(eq.z) && Double.isFinite(eq.w)) {
+                            Vector3d eEuler = new Vector3d();
+                            eq.getEulerAnglesXYZ(eEuler);
+                            float ePitch = (float) Math.toDegrees(eEuler.x);
+                            float eRoll = (float) Math.toDegrees(eEuler.z);
+                            if (Float.isFinite(ePitch) && Float.isFinite(eRoll)) {
+                                session.enginePitch = Mth.lerp(0.30f, session.enginePitch, ePitch);
+                                session.engineRoll = Mth.lerp(0.30f, session.engineRoll, eRoll);
+                            }
                         }
                     }
                 }
@@ -338,42 +387,32 @@ public final class SablePhysicsCompat {
             }
         }
 
-        float maxAngle = session.durableTruck ? 14.0f : 30.0f;
+        float maxAngle = session.durableTruck ? 18.0f : 35.0f;
         float safePitch = sanitizeFloat(session.pitch, -maxAngle, maxAngle, session.restingPitch);
         float safeRoll = sanitizeFloat(session.roll, -maxAngle, maxAngle, session.restingRoll);
-        float safeBounce = sanitizeFloat(session.bounceY, -0.25f, 0.45f, session.restingBounceY);
+        float safeBounce = sanitizeFloat(session.bounceY, -0.25f, 0.65f, session.restingBounceY);
 
-        float safeEngPitch = sanitizeFloat(session.enginePitch, -35.0f, 35.0f, 0.0f);
-        float safeEngRoll = sanitizeFloat(session.engineRoll, -35.0f, 35.0f, 0.0f);
-        float safeEngBounce = sanitizeFloat(session.engineBounceY, -0.20f, 0.35f, 0.0f);
+        float safeEngPitch = sanitizeFloat(session.enginePitch, -180.0f, 180.0f, 22.0f);
+        float safeEngRoll = sanitizeFloat(session.engineRoll, -180.0f, 180.0f, -18.0f);
+        float safeEngBounce = sanitizeFloat(session.engineBounceY, 0.0f, 1.35f, 0.0f);
 
         if (session.ticksElapsed >= RAGDOLL_DURATION_TICKS) {
             safeRemoveFromSable(session);
             ACTIVE_SESSIONS.remove(entityId);
-            return new RagdollPose(
-                    session.restingPitch,
-                    session.restingRoll,
-                    session.restingBounceY,
-                    session.restingPitch * 0.8f,
-                    -session.restingRoll * 0.5f,
-                    0.0f
-            );
+            return getRestingDamagedPose(session.durableTruck);
         }
 
         return new RagdollPose(safePitch, safeRoll, safeBounce, safeEngPitch, safeEngRoll, safeEngBounce);
     }
 
-    /**
-     * Returns the resting post-crash pose when a truck is damaged and its active ragdoll phase has finished.
-     */
     public static RagdollPose getRestingDamagedPose(boolean durableTruck) {
         if (!ragdollEnabled) {
             return RagdollPose.ZERO;
         }
         if (durableTruck) {
-            return new RagdollPose(2.2f, -1.4f, -0.015f, 1.5f, 0.8f, 0.0f);
+            return new RagdollPose(3.5f, -2.2f, -0.02f, 16.0f, -12.0f, 0.08f);
         }
-        return new RagdollPose(7.5f, 11.5f, -0.065f, 6.0f, -5.5f, 0.0f);
+        return new RagdollPose(11.5f, 16.5f, -0.10f, 34.0f, -28.0f, 0.16f);
     }
 
     public static void stopCrashRagdoll(UUID entityId) {
@@ -399,11 +438,21 @@ public final class SablePhysicsCompat {
         }
         Object sys = session.sableSystem;
         Object box = session.sableBoxObject;
+        Object engBox = session.sableEngineBoxObject;
         session.sableSystem = null;
         session.sableBoxObject = null;
-        if (sys != null && box != null && removeObjectMethod != null && !isInSablePhysicsStep()) {
+        session.sableEngineBoxObject = null;
+        if (sys != null && removeObjectMethod != null && !isInSablePhysicsStep()) {
             try {
-                removeObjectMethod.invoke(sys, box);
+                if (box != null) {
+                    removeObjectMethod.invoke(sys, box);
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (engBox != null) {
+                    removeObjectMethod.invoke(sys, engBox);
+                }
             } catch (Throwable ignored) {
             }
         }

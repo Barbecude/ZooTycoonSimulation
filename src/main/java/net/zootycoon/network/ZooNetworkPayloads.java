@@ -1488,6 +1488,29 @@ public class ZooNetworkPayloads {
         @Override public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    // 33c. Vehicle Hard Crash (C2S)
+    public record VehicleHardCrashPayload(int vehicleEntityId, int otherVehicleEntityId, float impactSpeed, float dirX, float dirZ) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<VehicleHardCrashPayload> TYPE =
+                new CustomPacketPayload.Type<>(ZooTycoonMod.id("vehicle_hard_crash"));
+        public static final StreamCodec<FriendlyByteBuf, VehicleHardCrashPayload> CODEC = CustomPacketPayload.codec(
+                (payload, buf) -> {
+                    buf.writeInt(payload.vehicleEntityId);
+                    buf.writeInt(payload.otherVehicleEntityId);
+                    buf.writeFloat(payload.impactSpeed);
+                    buf.writeFloat(payload.dirX);
+                    buf.writeFloat(payload.dirZ);
+                },
+                buf -> new VehicleHardCrashPayload(
+                        buf.readInt(),
+                        buf.readInt(),
+                        buf.readFloat(),
+                        buf.readFloat(),
+                        buf.readFloat()
+                )
+        );
+        @Override public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     // 34. Request License Sync Payload (C2S)
     public record RequestLicenseSyncPayload() implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<RequestLicenseSyncPayload> TYPE =
@@ -1851,6 +1874,7 @@ PayloadTypeRegistry.playC2S().register(SetTicketPricePayload.TYPE, SetTicketPric
         PayloadTypeRegistry.playC2S().register(PayStrikeSalaryPayload.TYPE, PayStrikeSalaryPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(VehicleLoadAnimalPayload.TYPE, VehicleLoadAnimalPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(VehicleToggleHeadlightsPayload.TYPE, VehicleToggleHeadlightsPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(VehicleHardCrashPayload.TYPE, VehicleHardCrashPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(SaveCustomLetterPayload.TYPE, SaveCustomLetterPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(PeekStaffPayload.TYPE, PeekStaffPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(PayStaffWagePayload.TYPE, PayStaffWagePayload.CODEC);
@@ -3022,6 +3046,38 @@ PayloadTypeRegistry.playC2S().register(SetTicketPricePayload.TYPE, SetTicketPric
                     boolean isNear = player.distanceToSqr(veh) <= 49.0D;
                     if (isRiding || isNear) {
                         veh.toggleHeadlights(player);
+                    }
+                }
+            });
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(VehicleHardCrashPayload.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            context.server().execute(() -> {
+                ServerLevel sLevel = player.serverLevel();
+                net.minecraft.world.entity.Entity ent = sLevel.getEntity(payload.vehicleEntityId());
+                if (ent instanceof net.zootycoon.entity.ZooVehicleEntity veh && veh.isCrashableTruck()) {
+                    net.minecraft.world.phys.Vec3 dir = new net.minecraft.world.phys.Vec3(payload.dirX(), 0.0, payload.dirZ());
+                    if (dir.lengthSqr() < 1.0E-4) {
+                        double rad = Math.toRadians(veh.getYRot());
+                        dir = new net.minecraft.world.phys.Vec3(-Math.sin(rad), 0.0, Math.cos(rad));
+                    } else {
+                        dir = dir.normalize();
+                    }
+                    float speed = Math.max(0.28f, Math.abs(payload.impactSpeed()));
+                    veh.triggerHardCrash(dir, speed);
+
+                    if (payload.otherVehicleEntityId() >= 0) {
+                        net.minecraft.world.entity.Entity otherEnt = sLevel.getEntity(payload.otherVehicleEntityId());
+                        if (otherEnt instanceof net.zootycoon.entity.ZooVehicleEntity otherVeh && otherVeh.isCrashableTruck()) {
+                            net.minecraft.world.phys.Vec3 toOther = otherVeh.position().subtract(veh.position());
+                            if (toOther.lengthSqr() < 1.0E-4) {
+                                toOther = dir;
+                            } else {
+                                toOther = toOther.normalize();
+                            }
+                            otherVeh.triggerHardCrash(toOther, speed);
+                        }
                     }
                 }
             });

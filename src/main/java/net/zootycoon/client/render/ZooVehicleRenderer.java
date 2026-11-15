@@ -118,7 +118,7 @@ public class ZooVehicleRenderer extends EntityRenderer<ZooVehicleEntity> {
             poseStack.popPose();
         }
 
-        // 1b. 3D Engine Ragdoll Physics Block inside/under front hood when damaged & ragdoll active
+        // 1b. 3D Engine Ragdoll Physics Block protruding/tumbling from front hood when damaged & ragdoll active
         if (entity.isCrashableTruck() && entity.isDamaged() && (Math.abs(crashPitch) > 0.05f || Math.abs(crashRoll) > 0.05f || entity.getCrashTicks() > 0)) {
             float engPitch = entity.getEnginePitch(partialTick);
             float engRoll = entity.getEngineRoll(partialTick);
@@ -126,10 +126,11 @@ public class ZooVehicleRenderer extends EntityRenderer<ZooVehicleEntity> {
             boolean durable = entity.isDurableTruck();
 
             poseStack.pushPose();
-            poseStack.translate(durable ? 0.0 : 0.08, clearanceY + (durable ? 0.88 : 1.02) + crashBounceY + engBounce, 2.15);
+            poseStack.translate(durable ? 0.0 : 0.14, clearanceY + (durable ? 1.15 : 1.32) + crashBounceY + engBounce, 2.25);
             poseStack.mulPose(Axis.XP.rotationDegrees(crashPitch + engPitch));
             poseStack.mulPose(Axis.ZP.rotationDegrees(crashRoll + engRoll));
-            float eScale = durable ? 0.65f : 0.82f;
+            poseStack.mulPose(Axis.YP.rotationDegrees(engRoll * 0.65f));
+            float eScale = durable ? 0.78f : 1.05f;
             poseStack.scale(eScale, eScale, eScale);
             itemRenderer.renderStatic(
                     getEngineBlockStack(),
