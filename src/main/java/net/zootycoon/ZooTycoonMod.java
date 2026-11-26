@@ -85,6 +85,7 @@ public class ZooTycoonMod implements ModInitializer {
             net.zootycoon.claim.ZooClaimManager.reset();
             net.zootycoon.economy.ZooStaffManager.reset();
             net.zootycoon.economy.ZooEconomyManager.reset();
+            net.zootycoon.economy.ZooEconomyEngine.reset();
             net.zootycoon.economy.ZooRatingManager.reset();
             net.zootycoon.license.ZooLicenseManager.reset();
             net.zootycoon.construction.ConstructionManager.reset();
@@ -106,6 +107,7 @@ public class ZooTycoonMod implements ModInitializer {
             net.zootycoon.claim.ZooClaimManager.reset();
             net.zootycoon.economy.ZooStaffManager.reset();
             net.zootycoon.economy.ZooEconomyManager.reset();
+            net.zootycoon.economy.ZooEconomyEngine.reset();
             net.zootycoon.economy.ZooRatingManager.reset();
             net.zootycoon.license.ZooLicenseManager.reset();
             net.zootycoon.construction.ConstructionManager.reset();

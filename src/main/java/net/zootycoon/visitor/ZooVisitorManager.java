@@ -139,7 +139,9 @@ public class ZooVisitorManager {
             ZooCashierEntity ticketCashier = readyCashiers.get(0);
 
             // 1. Pengunjung yang merasa kemahalan tidak akan spawn sama sekali agar performa baik
-            double zooQuality = net.zootycoon.economy.ZooEconomyEngine.calculateZooQuality(level, player.getUUID());
+            double zooQuality = (ticketPrice > expectedPrice)
+                    ? net.zootycoon.economy.ZooEconomyEngine.calculateZooQuality(level, player.getUUID())
+                    : 1.0D;
             net.zootycoon.economy.ZooEconomyEngine.TicketDecision decision =
                     net.zootycoon.economy.ZooEconomyEngine.evaluateTicketPurchase(ticketPrice, starRating, zooQuality, level.getRandom());
             if (decision != net.zootycoon.economy.ZooEconomyEngine.TicketDecision.PURCHASE) {
@@ -362,6 +364,9 @@ public class ZooVisitorManager {
     }
 
     private static BlockPos findWalkableAtColumn(ServerLevel level, int x, int refY, int z) {
+        if (!level.hasChunk(x >> 4, z >> 4)) {
+            return null;
+        }
         // First check near the cashier's elevation
         int[] dyOrder = {0, 1, -1, 2, -2, 3, -3, 4, -4};
         for (int dy : dyOrder) {

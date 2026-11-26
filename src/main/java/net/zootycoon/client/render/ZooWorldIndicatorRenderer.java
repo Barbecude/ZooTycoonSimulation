@@ -31,9 +31,11 @@ import org.joml.Quaternionf;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public class ZooWorldIndicatorRenderer {
 
@@ -65,12 +67,14 @@ public class ZooWorldIndicatorRenderer {
 
     private record CachedThermalStatus(long lastCheckTick, boolean tooHot, boolean tooCold) {}
     private static final Map<Integer, CachedThermalStatus> THERMAL_CACHE = new HashMap<>();
+    private static final Set<RenderType> ACTIVE_FRAME_RENDER_TYPES = new HashSet<>();
 
     private static final double MAX_INDICATOR_DISTANCE = 48.0;
 
     public static void render(WorldRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
+        ACTIVE_FRAME_RENDER_TYPES.clear();
 
         Camera camera = context.camera();
         Vec3 camPos = camera.getPosition();
@@ -316,9 +320,12 @@ public class ZooWorldIndicatorRenderer {
             }
         }
 
-        // Flush see-through render type immediately during world render pass
-        if (buffer instanceof MultiBufferSource.BufferSource bs) {
-            bs.endBatch();
+        // Flush only the indicator RenderTypes actually drawn this frame
+        if (!ACTIVE_FRAME_RENDER_TYPES.isEmpty() && buffer instanceof MultiBufferSource.BufferSource bs) {
+            for (RenderType rt : ACTIVE_FRAME_RENDER_TYPES) {
+                bs.endBatch(rt);
+            }
+            ACTIVE_FRAME_RENDER_TYPES.clear();
         }
     }
 
@@ -339,7 +346,9 @@ public class ZooWorldIndicatorRenderer {
             poseStack.translate(localX, localY, 0.0f);
         }
 
-        VertexConsumer consumer = buffer.getBuffer(RenderType.textSeeThrough(texture));
+        RenderType renderType = RenderType.textSeeThrough(texture);
+        ACTIVE_FRAME_RENDER_TYPES.add(renderType);
+        VertexConsumer consumer = buffer.getBuffer(renderType);
         var pose = poseStack.last();
         Matrix4f matrix = pose.pose();
 

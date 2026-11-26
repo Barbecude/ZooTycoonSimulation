@@ -29,7 +29,9 @@ import net.zootycoon.network.ZooNetworkPayloads;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * ============================================================================
@@ -548,8 +550,21 @@ public final class ZooEconomyEngine {
      * 1. Kesejahteraan Satwa: persentase kenyang, tidak haus, bersih, dan tidak stres.
      * 2. Kebersihan Lahan: penalti jika ada blok sampah (ZooBlocks.TRASH) berserakan di area klaim.
      */
+    private record CachedQuality(long tick, double score) {}
+    private static final Map<UUID, CachedQuality> QUALITY_CACHE = new ConcurrentHashMap<>();
+    private static final long QUALITY_CACHE_TTL_TICKS = 100L;
+
+    public static void reset() {
+        QUALITY_CACHE.clear();
+    }
+
     public static double calculateZooQuality(ServerLevel level, UUID ownerUuid) {
         if (level == null || ownerUuid == null) return 0.70D;
+        long nowTick = level.getGameTime();
+        CachedQuality cached = QUALITY_CACHE.get(ownerUuid);
+        if (cached != null && (nowTick - cached.tick()) < QUALITY_CACHE_TTL_TICKS && nowTick >= cached.tick()) {
+            return cached.score();
+        }
         try {
             double animalScore = 1.0D;
             int trackedAnimals = 0;
@@ -591,9 +606,12 @@ public final class ZooEconomyEngine {
                 int minZ = box.minZ();
                 int maxZ = box.maxZ();
 
-                // Periksa setiap 3 blok untuk efisiensi
+                // Periksa setiap 3 blok untuk efisiensi (hanya chunk yang sudah ter-load)
                 for (int x = minX; x <= maxX; x += 3) {
                     for (int z = minZ; z <= maxZ; z += 3) {
+                        if (!level.hasChunk(x >> 4, z >> 4)) {
+                            continue;
+                        }
                         int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                         BlockPos checkPos = new BlockPos(x, y, z);
                         if (level.getBlockState(checkPos).is(ZooBlocks.TRASH) || level.getBlockState(checkPos.below()).is(ZooBlocks.TRASH)) {
@@ -606,6 +624,7 @@ public final class ZooEconomyEngine {
             // Setiap sampah mengurangi 0.05 kualitas hingga maksimal -0.40
             double trashPenalty = Math.min(0.40D, trashCount * 0.05D);
             double finalScore = Math.clamp(animalScore - trashPenalty, 0.0D, 1.0D);
+            QUALITY_CACHE.put(ownerUuid, new CachedQuality(nowTick, finalScore));
             return finalScore;
         } catch (Throwable t) {
             ZooTycoonMod.LOGGER.warn("Gagal mengevaluasi kualitas zoo: {}", t.getMessage());
